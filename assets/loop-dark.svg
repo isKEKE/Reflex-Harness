@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" width="1200" height="380" role="img" aria-label="Reflex-Harness Evidence-First 4-Stage Tuning Loop">
+  <defs>
+    <radialGradient id="loop-bg" cx="50%" cy="35%" r="76%">
+      <stop offset="0%" stop-color="#0d172b"/>
+      <stop offset="65%" stop-color="#070c16"/>
+      <stop offset="100%" stop-color="#05080f"/>
+    </radialGradient>
+    <pattern id="loop-grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="14" cy="14" r="0.95" fill="#94a3b8" fill-opacity="0.1"/>
+    </pattern>
+    <marker id="arr-c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#22d3ee"/>
+    </marker>
+    <marker id="arr-e" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#34d399"/>
+    </marker>
+    <marker id="arr-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#fbbf24"/>
+    </marker>
+    <marker id="arr-v" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#a78bfa"/>
+    </marker>
+    <clipPath id="loop-clip">
+      <rect x="0.5" y="0.5" width="1199" height="379" rx="18"/>
+    </clipPath>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+  </defs>
+
+  <g clip-path="url(#loop-clip)">
+    <rect width="1200" height="380" fill="url(#loop-bg)"/>
+    <rect width="1200" height="380" fill="url(#loop-grid)"/>
+
+    <!-- Header -->
+    <text x="38" y="40" class="mono" font-size="12" font-weight="700" fill="#6ee7b7" letter-spacing="1.2">EVIDENCE-FIRST HARNESS TUNING LOOP</text>
+    <text x="1162" y="40" class="mono" font-size="11" fill="#94a3b8" text-anchor="end">Live Facts &gt; Static Rules  ·  Physical Fuses &gt; Micromanagement</text>
+    <line x1="36" y1="54" x2="1164" y2="54" stroke="#334155" stroke-opacity="0.5" stroke-width="1"/>
+
+    <!-- Stage 1: Diagnose -->
+    <rect x="36" y="76" width="252" height="214" rx="14" fill="#0b1324" stroke="#22d3ee" stroke-opacity="0.45" stroke-width="1.3"/>
+    <text x="54" y="102" class="mono" font-size="10.5" font-weight="700" fill="#22d3ee">01 · DIAGNOSE</text>
+    <text x="54" y="128" class="sans" font-size="16" font-weight="700" fill="#f8fafc">Transcript Audit</text>
+    <text x="54" y="156" class="sans" font-size="12" fill="#cbd5e1">• Mine local session logs</text>
+    <text x="54" y="178" class="sans" font-size="12" fill="#cbd5e1">• Rank real env / quoting fails</text>
+    <text x="54" y="200" class="sans" font-size="12" fill="#cbd5e1">• Measure CLI inertia &amp; P90 ctx</text>
+    <text x="54" y="222" class="sans" font-size="12" fill="#cbd5e1">• Freeze baseline JSON</text>
+    <rect x="54" y="244" width="216" height="28" rx="6" fill="#08111f" stroke="#1e293b" stroke-width="1"/>
+    <text x="162" y="262" class="mono" font-size="10" fill="#67e8f9" text-anchor="middle">auditors/audit_*.py</text>
+
+    <!-- Arrow 1 -> 2 -->
+    <line x1="292" y1="183" x2="324" y2="183" stroke="#22d3ee" stroke-width="2" marker-end="url(#arr-c)"/>
+
+    <!-- Stage 2: Unblind -->
+    <rect x="328" y="76" width="252" height="214" rx="14" fill="#0b1324" stroke="#34d399" stroke-opacity="0.55" stroke-width="1.5"/>
+    <text x="346" y="102" class="mono" font-size="10.5" font-weight="700" fill="#34d399">02 · UNBLIND  (ACTIVE)</text>
+    <text x="346" y="128" class="sans" font-size="16" font-weight="700" fill="#f8fafc">Live Capability Probe</text>
+    <text x="346" y="156" class="sans" font-size="12" fill="#cbd5e1">• Pure-FS SessionStart scan</text>
+    <text x="346" y="178" class="sans" font-size="12" fill="#cbd5e1">• Expose rg / jq / uv / Git Bash</text>
+    <text x="346" y="200" class="sans" font-size="12" fill="#cbd5e1">• Flag PATH shadowing live</text>
+    <text x="346" y="222" class="sans" font-size="12" fill="#cbd5e1">• ~246 tok · zero rigid rules</text>
+    <rect x="346" y="244" width="216" height="28" rx="6" fill="#071915" stroke="#10b981" stroke-opacity="0.4" stroke-width="1"/>
+    <text x="454" y="262" class="mono" font-size="10" fill="#6ee7b7" text-anchor="middle">modules/env-probe/</text>
+
+    <!-- Arrow 2 -> 3 -->
+    <line x1="584" y1="183" x2="616" y2="183" stroke="#34d399" stroke-width="2" marker-end="url(#arr-e)"/>
+
+    <!-- Stage 3: Fuse -->
+    <rect x="620" y="76" width="252" height="214" rx="14" fill="#0b1324" stroke="#fbbf24" stroke-opacity="0.42" stroke-width="1.3" stroke-dasharray="5 4"/>
+    <text x="638" y="102" class="mono" font-size="10.5" font-weight="700" fill="#fbbf24">03 · FUSE  (DATA-GATED)</text>
+    <text x="638" y="128" class="sans" font-size="16" font-weight="700" fill="#f8fafc">Physical Circuit Breakers</text>
+    <text x="638" y="156" class="sans" font-size="12" fill="#94a3b8">• Added only after probe ceiling</text>
+    <text x="638" y="178" class="sans" font-size="12" fill="#94a3b8">• Guard &gt;50KB raw .log reads</text>
+    <text x="638" y="200" class="sans" font-size="12" fill="#94a3b8">• Spill &gt;25KB noisy test dumps</text>
+    <text x="638" y="222" class="sans" font-size="12" fill="#94a3b8">• Never block normal code reads</text>
+    <rect x="638" y="244" width="216" height="28" rx="6" fill="#171209" stroke="#fbbf24" stroke-opacity="0.3" stroke-width="1"/>
+    <text x="746" y="262" class="mono" font-size="10" fill="#fde68a" text-anchor="middle">modules/&lt;fuse|gate&gt;/</text>
+
+    <!-- Arrow 3 -> 4 -->
+    <line x1="876" y1="183" x2="908" y2="183" stroke="#fbbf24" stroke-width="2" marker-end="url(#arr-a)"/>
+
+    <!-- Stage 4: Verify -->
+    <rect x="912" y="76" width="252" height="214" rx="14" fill="#0b1324" stroke="#a78bfa" stroke-opacity="0.48" stroke-width="1.3"/>
+    <text x="930" y="102" class="mono" font-size="10.5" font-weight="700" fill="#a78bfa">04 · VERIFY</text>
+    <text x="930" y="128" class="sans" font-size="16" font-weight="700" fill="#f8fafc">Regression &amp; Anti-Inertia</text>
+    <text x="930" y="156" class="sans" font-size="12" fill="#cbd5e1">• Run 1 week of real workloads</text>
+    <text x="930" y="178" class="sans" font-size="12" fill="#cbd5e1">• Compare fail rate &amp; CLI adoption</text>
+    <text x="930" y="200" class="sans" font-size="12" fill="#cbd5e1">• Check tools/turn &amp; cache hit</text>
+    <text x="930" y="222" class="sans" font-size="12" fill="#cbd5e1">• Verdict: Keep / Tune / Revert</text>
+    <rect x="930" y="244" width="216" height="28" rx="6" fill="#130f24" stroke="#818cf8" stroke-opacity="0.38" stroke-width="1"/>
+    <text x="1038" y="262" class="mono" font-size="10" fill="#c4b5fd" text-anchor="middle">topics/&lt;NNN&gt;/REPORT.md</text>
+
+    <!-- Bottom Feedback Arc -->
+    <path d="M 1038 292 L 1038 334 L 162 334 L 162 296" fill="none" stroke="#a78bfa" stroke-opacity="0.6" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arr-v)"/>
+    <rect x="444" y="320" width="312" height="26" rx="13" fill="#0b1324" stroke="#a78bfa" stroke-opacity="0.45" stroke-width="1"/>
+    <text x="600" y="337" class="mono" font-size="10.5" font-weight="600" fill="#ddd6fe" text-anchor="middle">IF STEP COUNT RISES OR CACHE DROPS → REVERT</text>
+  </g>
+
+  <rect x="0.75" y="0.75" width="1198.5" height="378.5" rx="18" fill="none" stroke="#334155" stroke-width="1.2"/>
+</svg>

@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-25",
+  "default_policy": "prefer_newest_verified",
+  "guardrails": {
+    "require_explicit_model": true,
+    "flagship_concurrent_ask_threshold": 3,
+    "context_rot_offload_tokens": 260000,
+    "readonly_batch_ask_threshold": 3
+  },
+  "harnesses": {
+    "agy": {
+      "tiers": {
+        "T0_fast_exec": {
+          "model": "Gemini Helium (Low)",
+          "role": "Deterministic execution, compiles, syncs, mechanical transforms (verified by exit code or schema)"
+        },
+        "T1_moe_scout": {
+          "model": "Gemini Helium (Medium)",
+          "role": "MoE scout: Map-phase triage, bounded edits under clear spec, structured extraction (pair with Blackbox receipt)"
+        },
+        "T1_moe_deep": {
+          "model": "Gemini Helium (High)",
+          "role": "Deep MoE scout: larger bounded refactors or multi-file structured scans without open aesthetic or tail-recovery risk"
+        },
+        "T2_flagship": {
+          "model": "Gemini Neon (High)",
+          "role": "Standard flagship: complex module architecture, dense multimodal forensics, adversarial critic (saves XHigh)"
+        },
+        "T3_flagship_max": {
+          "model": "Gemini Neon (XHigh)",
+          "role": "Peak ceiling: open aesthetic/art exploration, high-ambiguity top-level design, stubborn tail-recovery debugging"
+        }
+      },
+      "workflow_aliases": {
+        "T0_fast_exec": "flash",
+        "T1_moe_scout": "flash",
+        "T2_flagship": "pro",
+        "T3_flagship_max": "inherit"
+      },
+      "browser_default": "flash",
+      "flagship_patterns": [
+        "Gemini Neon*",
+        "Gemini Carbon*",
+        "pro",
+        "inherit",
+        "Orchestrator*"
+      ],
+      "light_patterns": [
+        "Gemini Helium*",
+        "Gemini Hydrogen*",
+        "flash",
+        "flash_lite"
+      ],
+      "banned": [
+        {
+          "pattern": "Gemini Carbon*",
+          "reason": "Known quota-burn multiplier bug; use Gemini Neon (High) for T2 or Gemini Helium (High) for T1."
+        },
+        {
+          "pattern": "Orchestrator (Carbon)",
+          "reason": "Carbon quota-burn bug; hard blocked."
+        }
+      ],
+      "known_observed_models": [
+        "gemini-4-neon-xhigh",
+        "gemini-4-neon-high",
+        "gemini-4-neon-medium",
+        "gemini-4-neon-low",
+        "gemini-4-helium-xhigh",
+        "gemini-4-helium-high",
+        "gemini-4-helium-medium",
+        "gemini-4-helium-low",
+        "gemini-4-hydrogen-tiered-high",
+        "gemini-4-hydrogen-tiered-medium",
+        "gemini-4-hydrogen-tiered-low",
+        "gemini-3.5-flash-lite",
+        "claude-opus-5-5-high",
+        "claude-sonnet-5-5-low"
+      ]
+    },
+    "codex": {
+      "tiers": {
+        "T0_fast_exec": {
+          "model": "gpt-5.3-codex (low)",
+          "role": "Deterministic execution, builds, lint, simple scripts"
+        },
+        "T1_moe_scout": {
+          "model": "gpt-5.3-codex (medium)",
+          "role": "Bounded implementation under clear spec and Map triage"
+        },
+        "T2_flagship": {
+          "model": "gpt-6.3-astra (high)",
+          "role": "Complex architecture, deep forensics, adversarial review"
+        },
+        "T3_flagship_max": {
+          "model": "gpt-6.3-astra (xhigh)",
+          "role": "Peak ceiling exploration and tail-recovery debugging"
+        }
+      },
+      "flagship_patterns": [
+        "*astra*",
+        "*5.4*",
+        "*5.5*",
+        "*5.6*",
+        "inherit"
+      ],
+      "light_patterns": [
+        "*mini*",
+        "*5.3-codex*",
+        "*flash*"
+      ],
+      "banned": [
+        {
+          "pattern": "gpt-6.2-astra*",
+          "reason": "Known quality regression; pin to gpt-6.3-astra or gpt-6.1-astra."
+        }
+      ],
+      "known_observed_models": []
+    },
+    "pi": {
+      "tiers": {
+        "T0_fast_exec": {
+          "model": "helium:low",
+          "role": "Deterministic execution and transforms"
+        },
+        "T1_moe_scout": {
+          "model": "helium:medium",
+          "role": "Bounded scouting and Map-phase triage"
+        },
+        "T2_flagship": {
+          "model": "neon:high",
+          "role": "Standard flagship engineering and forensics"
+        },
+        "T3_flagship_max": {
+          "model": "neon:xhigh",
+          "role": "Peak ceiling aesthetic/architecture work"
+        }
+      },
+      "flagship_patterns": [
+        "*neon*",
+        "*opus*",
+        "*astra*",
+        "inherit"
+      ],
+      "light_patterns": [
+        "*helium*",
+        "*hydrogen*",
+        "*flash*",
+        "*mini*"
+      ],
+      "banned": [],
+      "known_observed_models": []
+    },
+    "claude-code": {
+      "tiers": {
+        "T0_fast_exec": {
+          "model": "haiku",
+          "role": "Deterministic execution, builds, and mechanical transforms"
+        },
+        "T1_moe_scout": {
+          "model": "sonnet",
+          "role": "Bounded scouting, triage, and clear-spec edits"
+        },
+        "T2_flagship": {
+          "model": "opus (high)",
+          "role": "Complex architecture, forensics, and verification"
+        },
+        "T3_flagship_max": {
+          "model": "opus (max)",
+          "role": "Peak ceiling exploration and stubborn tail-recovery bugs"
+        }
+      },
+      "flagship_patterns": [
+        "*opus*",
+        "inherit"
+      ],
+      "light_patterns": [
+        "*haiku*",
+        "*sonnet*"
+      ],
+      "banned": [],
+      "known_observed_models": []
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "cutoff_utc": "2026-12-15T15:01:20.728418+00:00",
+  "baseline": {
+    "sessions": 224,
+    "probe_injected_sessions": 0,
+    "user_turns": 911,
+    "planner_turns": 9153,
+    "total_tool_calls": 16489,
+    "tools_per_user_turn": 18.1,
+    "total_cmds": 3865,
+    "failed_cmds": 463,
+    "cmd_fail_pct": 12.0,
+    "ps_quote_errs": 140,
+    "py_module_errs": 26,
+    "py_ssl_errs": 8,
+    "cli_hits": {
+      "rg": 0,
+      "fd": 0,
+      "sg": 0,
+      "jq": 1,
+      "Select-String": 198,
+      "Get-ChildItem": 512,
+      "git_bash": 0
+    },
+    "total_reads": 4441,
+    "read_range_pct": 25.2,
+    "trunc_46k": 57,
+    "ctx_p50": 71904,
+    "ctx_p90": 342601,
+    "over_300k_sessions": 34,
+    "over_300k_pct": 15.2,
+    "compactions": 37,
+    "research_subagents": 1
+  }
+}

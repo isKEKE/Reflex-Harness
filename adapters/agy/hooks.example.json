@@ -1,0 +1,71 @@
+{
+  "local-env-probe": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python \"<PATH_TO_REFLEX_HARNESS>/modules/env-probe/session_env_probe.py\" --harness agy --event SessionStart",
+        "timeout": 3
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python \"<PATH_TO_REFLEX_HARNESS>/modules/env-probe/session_env_probe.py\" --harness agy --event PreInvocation",
+        "timeout": 3
+      }
+    ]
+  },
+  "compaction-unblind": {
+    "enabled": true,
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python \"<PATH_TO_REFLEX_HARNESS>/modules/compaction-unblind/compaction_unblind.py\" --harness agy --event PreInvocation",
+        "timeout": 3
+      }
+    ]
+  },
+  "read-fuse": {
+    "enabled": true,
+    "PostToolUse": [
+      {
+        "matcher": "read_file|view_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"<PATH_TO_REFLEX_HARNESS>/modules/read-fuse/read_fuse.py\" --harness agy",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "subagent-scalpel": {
+    "enabled": true,
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python \"<PATH_TO_REFLEX_HARNESS>/modules/subagent-scalpel/subagent_router_probe.py\" --harness agy --event PreInvocation",
+        "timeout": 3
+      },
+      {
+        "type": "command",
+        "command": "python \"<PATH_TO_REFLEX_HARNESS>/modules/subagent-scalpel/subagent_blackbox.py\" --harness agy --event PreInvocation",
+        "timeout": 3
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "invoke_subagent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"<PATH_TO_REFLEX_HARNESS>/modules/subagent-scalpel/subagent_gate.py\" --harness agy",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}

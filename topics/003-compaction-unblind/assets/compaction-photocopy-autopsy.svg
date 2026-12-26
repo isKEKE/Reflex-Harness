@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="1200" height="440" role="img" aria-label="512K Compaction 斩腰尸检图：为什么大方向记得但细节崩盘">
+  <defs>
+    <radialGradient id="bg3" cx="50%" cy="35%" r="80%">
+      <stop offset="0%" stop-color="#0d172b"/>
+      <stop offset="65%" stop-color="#070c16"/>
+      <stop offset="100%" stop-color="#05080f"/>
+    </radialGradient>
+    <pattern id="grid3" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="14" cy="14" r="0.9" fill="#94a3b8" fill-opacity="0.09"/>
+    </pattern>
+    <clipPath id="clip3">
+      <rect x="0.5" y="0.5" width="1199" height="439" rx="18"/>
+    </clipPath>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+  </defs>
+
+  <g clip-path="url(#clip3)">
+    <rect width="1200" height="440" fill="url(#bg3)"/>
+    <rect width="1200" height="440" fill="url(#grid3)"/>
+
+    <!-- Header -->
+    <text x="38" y="38" class="mono" font-size="12" font-weight="700" fill="#fbbf24" letter-spacing="1.2">FIG 03 · 512K COMPACTION X-RAY AUTOPSY</text>
+    <text x="38" y="64" class="sans" font-size="20" font-weight="700" fill="#f8fafc">512K “斩腰” X 光尸检：为什么压缩后大方向还记得，细节却塌方了？</text>
+    <line x1="36" y1="80" x2="1164" y2="80" stroke="#334155" stroke-opacity="0.55" stroke-width="1"/>
+
+    <!-- Left Panel: AGY Checkpoint Internal Budget Squeeze (CK1 -> CK4) -->
+    <rect x="38" y="98" width="545" height="316" rx="14" fill="#0b1324" stroke="#334155" stroke-width="1.2"/>
+    <text x="58" y="126" class="sans" font-size="15" font-weight="700" fill="#f8fafc">隐形挤兑：原生 CHECKPOINT 里的地盘争夺（Session A）</text>
+    <text x="58" y="146" class="sans" font-size="12" fill="#94a3b8">总预算锁死在 ~30K 字符，用户原话越堆越厚，活生生把技术摘要挤薄 -29%</text>
+
+    <!-- 4 horizontal stacked bars: CK1, CK2, CK3, CK4 -->
+    <!-- Bar width max = 410px starting at x=122 -->
+    <!-- CK1: UserReq 19.8% (81px), LLM Summary 74.1% (304px), Other 6.1% (25px) -->
+    <g transform="translate(0, 174)">
+      <text x="58" y="19" class="mono" font-size="12.5" font-weight="700" fill="#e2e8f0">CK #1</text>
+      <rect x="122" y="0" width="81" height="28" rx="4" fill="#22d3ee"/>
+      <text x="162" y="18" class="mono" font-size="11" font-weight="700" fill="#042f2e" text-anchor="middle">19.8%</text>
+      <rect x="205" y="0" width="304" height="28" rx="4" fill="#3b82f6"/>
+      <text x="357" y="18" class="sans" font-size="11.5" font-weight="600" fill="#f8fafc" text-anchor="middle">技术摘要 19.6K 字（74.1%）</text>
+      <rect x="511" y="0" width="25" height="28" rx="4" fill="#475569"/>
+    </g>
+
+    <!-- CK2: UserReq 23.0% (94px), LLM Summary 71.7% (294px), Other 5.3% (22px) -->
+    <g transform="translate(0, 218)">
+      <text x="58" y="19" class="mono" font-size="12.5" font-weight="700" fill="#e2e8f0">CK #2</text>
+      <rect x="122" y="0" width="94" height="28" rx="4" fill="#22d3ee"/>
+      <text x="169" y="18" class="mono" font-size="11" font-weight="700" fill="#042f2e" text-anchor="middle">23.0%</text>
+      <rect x="218" y="0" width="294" height="28" rx="4" fill="#3b82f6"/>
+      <text x="365" y="18" class="sans" font-size="11.5" font-weight="600" fill="#f8fafc" text-anchor="middle">技术摘要 21.9K 字（71.7%）</text>
+      <rect x="514" y="0" width="22" height="28" rx="4" fill="#475569"/>
+    </g>
+
+    <!-- CK3: UserReq 33.7% (138px), LLM Summary 65.5% (269px) -->
+    <g transform="translate(0, 262)">
+      <text x="58" y="19" class="mono" font-size="12.5" font-weight="700" fill="#e2e8f0">CK #3</text>
+      <rect x="122" y="0" width="138" height="28" rx="4" fill="#22d3ee"/>
+      <text x="191" y="18" class="mono" font-size="11" font-weight="700" fill="#042f2e" text-anchor="middle">33.7%</text>
+      <rect x="262" y="0" width="269" height="28" rx="4" fill="#3b82f6"/>
+      <text x="396" y="18" class="sans" font-size="11.5" font-weight="600" fill="#f8fafc" text-anchor="middle">技术摘要 21.4K 字（65.5%）</text>
+    </g>
+
+    <!-- CK4: UserReq 45.0% (185px), LLM Summary 54.0% (221px) -->
+    <g transform="translate(0, 306)">
+      <text x="58" y="19" class="mono" font-size="12.5" font-weight="700" fill="#fb7185">CK #4</text>
+      <rect x="122" y="0" width="185" height="28" rx="4" fill="#22d3ee"/>
+      <text x="214" y="18" class="mono" font-size="11" font-weight="700" fill="#042f2e" text-anchor="middle">45.0% (13.0K)</text>
+      <rect x="309" y="0" width="221" height="28" rx="4" fill="#f43f5e"/>
+      <text x="419" y="18" class="sans" font-size="11.5" font-weight="700" fill="#fff1f2" text-anchor="middle">被挤薄至 15.6K（-29%）</text>
+    </g>
+
+    <!-- Left legend -->
+    <g transform="translate(58, 366)">
+      <rect x="0" y="0" width="12" height="12" rx="3" fill="#22d3ee"/>
+      <text x="18" y="10" class="sans" font-size="12" fill="#cbd5e1">用户原话锚点（# User Requests）</text>
+      <rect x="242" y="0" width="12" height="12" rx="3" fill="#3b82f6"/>
+      <text x="260" y="10" class="sans" font-size="12" fill="#cbd5e1">LLM 压缩技术摘要（## 1..7）</text>
+    </g>
+    <text x="58" y="398" class="sans" font-size="11.5" fill="#94a3b8">结论：物理压缩比高达 50×–79×（仅 1.3%–2.0% 原始 Token 存活），越到后面越保不住细节。</text>
+
+    <!-- Right Panel: Real Entity Survival Across Compactions -->
+    <rect x="608" y="98" width="554" height="316" rx="14" fill="#0b1324" stroke="#334155" stroke-width="1.2"/>
+    <text x="628" y="126" class="sans" font-size="15" font-weight="700" fill="#f8fafc">四类资产跨越 2–4 次压缩后的真实“幸存率”</text>
+    <text x="628" y="146" class="sans" font-size="12" fill="#94a3b8">为什么每次压缩都像“失忆半截”：意图活下来了，手艺与感官死光了</text>
+
+    <!-- Meter 1: User Requests 94%-100% -->
+    <g transform="translate(628, 174)">
+      <text x="0" y="14" class="sans" font-size="12.5" font-weight="600" fill="#e2e8f0">1. 用户原话指令（# User Requests）</text>
+      <text x="514" y="14" class="mono" font-size="12.5" font-weight="700" fill="#34d399" text-anchor="end">94% – 100%</text>
+      <rect x="0" y="22" width="514" height="12" rx="6" fill="#1e293b"/>
+      <rect x="0" y="22" width="490" height="12" rx="6" fill="#34d399"/>
+      <text x="0" y="48" class="sans" font-size="11" fill="#94a3b8">→ 大方向几乎不会忘，这造成一种“它好像全记得”的假象</text>
+    </g>
+
+    <!-- Meter 2: Skills Read 50% section drop -> 0% on 2nd hop -->
+    <g transform="translate(628, 234)">
+      <text x="0" y="14" class="sans" font-size="12.5" font-weight="600" fill="#e2e8f0">2. 只读 Skill / 项目规范（未编辑）</text>
+      <text x="514" y="14" class="mono" font-size="12.5" font-weight="700" fill="#fbbf24" text-anchor="end">50% 整节蒸发 → 0%</text>
+      <rect x="0" y="22" width="514" height="12" rx="6" fill="#1e293b"/>
+      <rect x="0" y="22" width="160" height="12" rx="6" fill="#fbbf24"/>
+      <text x="0" y="48" class="sans" font-size="11" fill="#94a3b8">→ 6 次压缩有 3 次直接丢弃 Skills 节，次跳残存率实测跌到 0%</text>
+    </g>
+
+    <!-- Meter 3: Edited files 39% -> 7% -->
+    <g transform="translate(628, 294)">
+      <text x="0" y="14" class="sans" font-size="12.5" font-weight="600" fill="#e2e8f0">3. Agent 改过的代码/脚本文件</text>
+      <text x="514" y="14" class="mono" font-size="12.5" font-weight="700" fill="#fb923c" text-anchor="end">39% → 25% → 14% → 7%</text>
+      <rect x="0" y="22" width="514" height="12" rx="6" fill="#1e293b"/>
+      <rect x="0" y="22" width="200" height="12" rx="6" fill="#fb923c" fill-opacity="0.35"/>
+      <rect x="0" y="22" width="38" height="12" rx="6" fill="#fb923c"/>
+      <text x="0" y="48" class="sans" font-size="11" fill="#94a3b8">→ 半衰期约 1 次压缩，Session B 到 CK #2 更是直跌至 3%</text>
+    </g>
+
+    <!-- Meter 4: Raw Pixels / Audio 0% -->
+    <g transform="translate(628, 354)">
+      <text x="0" y="14" class="sans" font-size="12.5" font-weight="600" fill="#e2e8f0">4. 看过的图 / 视频帧 / 原片音轨波形</text>
+      <text x="514" y="14" class="mono" font-size="12.5" font-weight="700" fill="#fb7185" text-anchor="end">0.0%（瞬间清零）</text>
+      <rect x="0" y="22" width="514" height="12" rx="6" fill="#1e293b"/>
+      <rect x="0" y="22" width="8" height="12" rx="4" fill="#fb7185"/>
+      <text x="0" y="48" class="sans" font-size="11" fill="#fda4af">→ 多模态任务最大杀手：连文件名也只活 4%–24%，不重看必瞎猜</text>
+    </g>
+  </g>
+
+  <rect x="0.75" y="0.75" width="1198.5" height="438.5" rx="18" fill="none" stroke="#334155" stroke-width="1.2"/>
+</svg>
