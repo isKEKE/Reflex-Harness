@@ -30,10 +30,13 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+# Curated non-interactive friction reducers & safety brakes only:
+# excludes human TUIs/colorizers (fzf/bat/eza), detour/rewrite tools (sg/ast-grep/yq),
+# host-conflicting CLIs (agent-browser on AGY), and destructive infra (rclone).
 TOOL_GROUPS: List[Tuple[str, List[str]]] = [
-    ("search/nav", ["rg", "fd", "sg", "ast-grep", "fzf", "bat", "eza", "ctags"]),
-    ("data/media", ["jq", "yq", "sqlite3", "ffmpeg", "ffprobe"]),
-    ("dev/runtime", ["uv", "ruff", "pytest", "git", "gh", "node", "bun", "pnpm", "cargo", "go", "docker", "rtk"]),
+    ("search/nav", ["rg", "fd", "ctags"]),
+    ("data/media", ["jq", "sqlite3", "7z", "ffmpeg", "ffprobe"]),
+    ("dev/runtime", ["uv", "ruff", "pytest", "git", "gh", "gitleaks", "node", "bun", "pnpm", "cargo", "go", "docker", "rtk"]),
 ]
 
 UNIX_PROBE_TOOLS = ("awk", "sed", "head", "tail", "wc", "grep", "xargs")
@@ -67,8 +70,6 @@ def _probe_fast_clis() -> List[str]:
         present: List[str] = []
         for n in names:
             if shutil.which(n):
-                if n == "ast-grep" and "sg" in present:
-                    continue
                 present.append(n)
         if present:
             lines.append(f"- {label}: {', '.join(present)}")

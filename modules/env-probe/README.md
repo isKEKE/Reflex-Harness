@@ -8,7 +8,7 @@
 
 `session_env_probe.py` injects a compact (~246-token), strictly factual snapshot of the local toolchain at session startup so strong models can organically adopt faster CLIs and avoid shell/PATH traps without rigid behavioral mandates:
 
-- **Live `SessionStart` snapshot**: Scans `PATH` for fast native CLIs (`rg`, `fd`, `jq`, `uv`, `pytest`, etc.), workspace `.venv`, Windows MSYS2/MinGW Python PATH shadowing, and Git Bash vs. WSL `bash` shadowing using pure filesystem checks (no subprocess spawns).
+- **Live `SessionStart` snapshot**: Scans `PATH` for curated non-interactive friction reducers & safety brakes (`rg`, `fd`, `jq`, `sqlite3`, `7z`, `ffmpeg`, `ffprobe`, `gitleaks`, `uv`, `pytest`, `git`, `node`, `bun`, `cargo`, etc. — deliberately excluding human TUIs, detour/rewrite tools, and destructive infra), workspace `.venv`, Windows MSYS2/MinGW Python PATH shadowing, and Git Bash vs. WSL `bash` shadowing using pure filesystem checks (no subprocess spawns).
 - **Post-Compaction recovery (`PreInvocation`, AGY)**: Auto-resolves sibling compact `transcript.jsonl` when AGY passes `transcript_full.jsonl`, watches for new main-session `CHECKPOINT` steps via a `< 1 ms` raw-byte fast path (`b'"CHECKPOINT"' not in raw`, ignoring `# Browser Session Checkpoint`), and automatically re-injects `<local_env_capabilities>` once per compaction with zero Prefix Cache penalty.
 
 ## Quick Dry-Run
