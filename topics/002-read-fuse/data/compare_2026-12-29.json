@@ -1,0 +1,68 @@
+{
+  "generated_at": "2026-12-29T06:02:11.276760+00:00",
+  "cutoff_utc": "2026-12-16T10:00:00+00:00",
+  "skipped_missing_transcript": 2,
+  "before": {
+    "sessions": 235,
+    "total_reads": 4691,
+    "reads_sliced": 1170,
+    "read_range_pct": 24.9,
+    "trunc_46k": 65,
+    "trunc_46k_per_1000_reads": 13.86,
+    "fuse_sessions": 0,
+    "fuse_triggers_total": 0,
+    "fuse_trigger_rate_pct": 0.0,
+    "pass_through_rate_pct": 100.0,
+    "by_track": {},
+    "by_extension": {},
+    "bytes_accounting": {
+      "measured_triggers": 0,
+      "original_bytes_total": 0,
+      "digest_bytes_total": 0,
+      "bytes_saved_total": 0,
+      "size_reduction_pct": 0.0,
+      "est_tokens_saved_conservative": 0
+    }
+  },
+  "after": {
+    "sessions": 425,
+    "total_reads": 8011,
+    "reads_sliced": 1776,
+    "read_range_pct": 22.2,
+    "trunc_46k": 76,
+    "trunc_46k_per_1000_reads": 9.49,
+    "fuse_sessions": 61,
+    "fuse_triggers_total": 114,
+    "fuse_trigger_rate_pct": 1.42,
+    "pass_through_rate_pct": 98.58,
+    "by_track": {
+      "track_a_log_profile": 29,
+      "track_c_monolith_outline": 85
+    },
+    "by_extension": {
+      ".py": 57,
+      ".txt": 11,
+      ".tsx": 10,
+      ".md": 9,
+      ".json": 8,
+      ".ts": 8,
+      ".jsonl": 7,
+      ".log": 3,
+      ".css": 1
+    },
+    "bytes_accounting": {
+      "measured_triggers": 114,
+      "original_bytes_total": 9460270,
+      "digest_bytes_total": 371834,
+      "bytes_saved_total": 9088436,
+      "size_reduction_pct": 96.1,
+      "est_tokens_saved_conservative": 2272109
+    }
+  },
+  "delta": {
+    "trunc_46k_per_1000_reads_delta": -4.37,
+    "read_range_pp": -2.7,
+    "fuse_triggers_after": 114,
+    "size_reduction_pct_on_fused": 96.1
+  }
+}

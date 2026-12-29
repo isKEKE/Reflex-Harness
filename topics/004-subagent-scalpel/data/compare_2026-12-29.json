@@ -1,0 +1,201 @@
+{
+  "generated_at": "2026-12-29T06:03:27.083096+00:00",
+  "cutoff_utc": "2026-12-25T16:04:00.015123+00:00",
+  "before": {
+    "generated_at": "2026-12-25T16:04:00.015123+00:00",
+    "since": null,
+    "until": null,
+    "sessions_scanned": 538,
+    "orchestrator_sessions": 43,
+    "workflow_sessions": 5,
+    "swarm_sessions": 8,
+    "blackbox_active_sessions": 0,
+    "total_invocations": 235,
+    "total_workflows": 11,
+    "total_swarms": 112,
+    "total_defines": 6,
+    "by_type": {
+      "self": 45,
+      "research": 8,
+      "browser": 45,
+      "custom-video-distiller": 7,
+      "image-generator": 109,
+      "sdd-worker": 19,
+      "sdd-verifier": 2
+    },
+    "by_requested_model": {
+      "flash": 55,
+      "<omitted>": 118,
+      "inherit": 61,
+      "flash_lite": 1
+    },
+    "by_type_and_requested_model": {
+      "self:flash": 10,
+      "research:<omitted>": 6,
+      "self:<omitted>": 12,
+      "self:inherit": 23,
+      "browser:flash": 45,
+      "custom-video-distiller:inherit": 7,
+      "image-generator:<omitted>": 100,
+      "research:flash_lite": 1,
+      "sdd-worker:inherit": 19,
+      "image-generator:inherit": 9,
+      "sdd-verifier:inherit": 2,
+      "research:inherit": 1
+    },
+    "work_subagents": {
+      "invocations": 81,
+      "default_or_inherit": 70,
+      "default_or_inherit_pct": 86.4,
+      "explicit_light": 11,
+      "explicit_light_pct": 13.6,
+      "explicit_flagship": 0,
+      "resolved_children": 80,
+      "wrote_disk": 60,
+      "wrote_disk_pct": 75.0,
+      "had_hidden_errors": 39,
+      "had_hidden_errors_pct": 48.8,
+      "oversized_replies_ge_6k": 21,
+      "max_reply_chars": 19177,
+      "median_input_tokens": 193345,
+      "light_cold_start_min_input": 16931,
+      "light_cold_start_median_input": 33642
+    },
+    "children_total": 229,
+    "children_by_family": {
+      "hydrogen_flash": 159,
+      "neon": 70
+    },
+    "children_tokens_by_family": {
+      "hydrogen_flash": {
+        "count": 159,
+        "input_tokens": 15295256,
+        "cache_read_tokens": 111593998,
+        "output_tokens": 2265709
+      },
+      "neon": {
+        "count": 70,
+        "input_tokens": 17249954,
+        "cache_read_tokens": 175235272,
+        "output_tokens": 4020973
+      }
+    },
+    "hook_telemetry_in_children": {
+      "l0_memory_leaks": 138,
+      "router_probe_leaks": 0,
+      "env_probe_injected": 111,
+      "children_checked": 229
+    },
+    "recent_14d_observed_models": {
+      "gemini-4-neon-xhigh": 6531,
+      "gemini-4-hydrogen-tiered-high": 4143,
+      "gemini-4-neon-high": 4036,
+      "gemini-4-neon-medium": 519,
+      "claude-opus-5-5-high": 92,
+      "gemini-3.5-flash-lite": 6,
+      "claude-sonnet-5-5-low": 1
+    }
+  },
+  "after": {
+    "generated_at": "2026-12-29T06:03:27.083096+00:00",
+    "since": "2026-12-25T16:04:00.015123+00:00",
+    "until": null,
+    "sessions_scanned": 121,
+    "skipped_missing_transcript": 2,
+    "orchestrator_sessions": 22,
+    "workflow_sessions": 0,
+    "swarm_sessions": 0,
+    "blackbox_active_sessions": 20,
+    "total_invocations": 60,
+    "total_workflows": 0,
+    "total_swarms": 0,
+    "total_defines": 0,
+    "by_type": {
+      "self": 40,
+      "research": 2,
+      "browser": 17,
+      "image-generator": 1
+    },
+    "by_requested_model": {
+      "Gemini Neon (High)": 26,
+      "Gemini Helium (High)": 16,
+      "flash": 17,
+      "Gemini Helium (Medium)": 1
+    },
+    "by_type_and_requested_model": {
+      "self:Gemini Neon (High)": 24,
+      "research:Gemini Neon (High)": 1,
+      "research:Gemini Helium (High)": 1,
+      "self:Gemini Helium (High)": 15,
+      "browser:flash": 17,
+      "image-generator:Gemini Neon (High)": 1,
+      "self:Gemini Helium (Medium)": 1
+    },
+    "work_subagents": {
+      "invocations": 42,
+      "default_or_inherit": 0,
+      "default_or_inherit_pct": 0.0,
+      "explicit_light": 17,
+      "explicit_light_pct": 40.5,
+      "explicit_flagship": 25,
+      "resolved_children": 42,
+      "wrote_disk": 37,
+      "wrote_disk_pct": 88.1,
+      "had_hidden_errors": 18,
+      "had_hidden_errors_pct": 42.9,
+      "oversized_replies_ge_6k": 2,
+      "max_reply_chars": 21592,
+      "median_input_tokens": 173958,
+      "light_cold_start_min_input": 39149,
+      "light_cold_start_median_input": 141249
+    },
+    "children_total": 60,
+    "children_by_family": {
+      "neon": 25,
+      "helium": 17,
+      "hydrogen_flash": 18
+    },
+    "children_tokens_by_family": {
+      "neon": {
+        "count": 25,
+        "input_tokens": 6164692,
+        "cache_read_tokens": 121127436,
+        "output_tokens": 1044229
+      },
+      "helium": {
+        "count": 17,
+        "input_tokens": 2418526,
+        "cache_read_tokens": 18239686,
+        "output_tokens": 375394
+      },
+      "hydrogen_flash": {
+        "count": 18,
+        "input_tokens": 2853853,
+        "cache_read_tokens": 20890577,
+        "output_tokens": 327617
+      }
+    },
+    "hook_telemetry_in_children": {
+      "l0_memory_leaks": 0,
+      "router_probe_leaks": 11,
+      "blackbox_leaks": 11,
+      "env_probe_injected": 60,
+      "children_checked": 60
+    },
+    "recent_14d_observed_models": {
+      "gemini-4-neon-high": 4532,
+      "gemini-4-hydrogen-tiered-high": 730,
+      "gemini-4-neon-xhigh": 685,
+      "gemini-helium-high": 482,
+      "gemini-4-neon-medium": 52,
+      "gemini-helium-medium": 51
+    }
+  },
+  "delta": {
+    "work_default_or_inherit_pp": -86.4,
+    "work_explicit_light_pp": 26.9,
+    "disk_artifact_rate_pp": 13.1,
+    "oversized_replies_ge_6k_delta": -19,
+    "blackbox_active_sessions_delta": 20
+  }
+}

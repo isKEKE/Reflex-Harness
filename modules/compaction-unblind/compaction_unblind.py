@@ -815,6 +815,22 @@ def _format_pre_compact_nudge(tokens: int) -> Dict[str, Any]:
     }
 
 
+def _has_structured_user_input(raw: bytes) -> bool:
+    """Return True iff raw transcript JSONL contains a top-level USER_INPUT record."""
+    if b'"USER_INPUT"' not in raw:
+        return False
+    for ln in raw.splitlines():
+        if b'"USER_INPUT"' not in ln:
+            continue
+        try:
+            obj = json.loads(ln.decode("utf-8", errors="replace"))
+        except Exception:
+            continue
+        if isinstance(obj, dict) and obj.get("type") == "USER_INPUT":
+            return True
+    return False
+
+
 def _maybe_pre_compact_nudge(
     harness: str,
     data: Dict[str, Any],
@@ -828,7 +844,7 @@ def _maybe_pre_compact_nudge(
         return {}
     if not str(data.get("lastUserInput") or "").strip():
         return {}
-    if b'"USER_INPUT"' not in raw:
+    if not _has_structured_user_input(raw):
         return {}
 
     latest_tokens = _extract_latest_context_tokens(raw)

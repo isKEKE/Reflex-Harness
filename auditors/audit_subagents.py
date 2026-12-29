@@ -86,23 +86,24 @@ def _load_records(brain_dir: Path, cid: str, prefer_full: bool = False) -> List[
     order = ["transcript_full.jsonl", "transcript.jsonl"] if prefer_full else ["transcript.jsonl", "transcript_full.jsonl"]
     for name in order:
         p = logs_dir / name
-        if p.is_file():
+        try:
+            if not p.is_file():
+                continue
             out: List[Dict[str, Any]] = []
-            try:
-                with p.open("r", encoding="utf-8", errors="replace") as fh:
-                    for line in fh:
-                        line = line.strip()
-                        if not line:
-                            continue
-                        try:
-                            obj = json.loads(line)
-                            if isinstance(obj, dict):
-                                out.append(obj)
-                        except Exception:
-                            continue
-            except OSError:
-                return []
+            with p.open("r", encoding="utf-8", errors="replace") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        obj = json.loads(line)
+                        if isinstance(obj, dict):
+                            out.append(obj)
+                    except Exception:
+                        continue
             return out
+        except OSError:
+            continue
     return []
 
 
@@ -145,6 +146,7 @@ def _inspect_child(brain_dir: Path, cid: str) -> Optional[Dict[str, Any]]:
     hook_l0 = False
     hook_env = False
     hook_router = False
+    hook_blackbox = False
 
     for r in recs:
         rtype = str(r.get("type") or "")
@@ -156,8 +158,13 @@ def _inspect_child(brain_dir: Path, cid: str) -> Optional[Dict[str, Any]]:
                 hook_l0 = True
             if "<local_env_capabilities>" in content:
                 hook_env = True
-            if "<subagent_model_routing>" in content:
+            if "<subagent_model_routing>" in content and "</subagent_model_routing>" in content:
                 hook_router = True
+            if "<subagent_blackbox_index>" in content and (
+                "</subagent_blackbox_index>" in content
+                or "Objective execution receipts for newly returned subagents" in content
+            ):
+                hook_blackbox = True
         elif rtype == "PLANNER_RESPONSE":
             if r.get("model"):
                 models[str(r["model"])] += 1
@@ -218,6 +225,7 @@ def _inspect_child(brain_dir: Path, cid: str) -> Optional[Dict[str, Any]]:
         "hook_l0": hook_l0,
         "hook_env": hook_env,
         "hook_router": hook_router,
+        "hook_blackbox": hook_blackbox,
     }
 
 
@@ -239,6 +247,7 @@ def _analyze_parent_session(brain_dir: Path, cid: str) -> Optional[Dict[str, Any
     created_child_ids: List[str] = []
     replied_child_ids: List[str] = []
     blackbox_injected = 0
+    has_user_input = False
 
     for r in recs:
         ts = r.get("created_at")
@@ -249,7 +258,9 @@ def _analyze_parent_session(brain_dir: Path, cid: str) -> Optional[Dict[str, Any
         rtype = str(r.get("type") or "")
         content = str(r.get("content") or "")
 
-        if rtype == "PLANNER_RESPONSE":
+        if rtype == "USER_INPUT":
+            has_user_input = True
+        elif rtype == "PLANNER_RESPONSE":
             if r.get("model"):
                 parent_models[str(r["model"])] += 1
             turn_batch: List[Dict[str, Any]] = []
@@ -293,7 +304,10 @@ def _analyze_parent_session(brain_dir: Path, cid: str) -> Optional[Dict[str, Any
                     if pending_batch:
                         child_to_inv[sub] = pending_batch.pop(0)
         elif rtype == "SYSTEM_MESSAGE":
-            if "<subagent_blackbox_index>" in content:
+            if "<subagent_blackbox_index>" in content and (
+                "</subagent_blackbox_index>" in content
+                or "Objective execution receipts for newly returned subagents" in content
+            ):
                 blackbox_injected += 1
             for m in SENDER_UUID_RE.finditer(content):
                 sub = m.group(1)
@@ -312,7 +326,7 @@ def _analyze_parent_session(brain_dir: Path, cid: str) -> Optional[Dict[str, Any
         "created_child_ids": created_child_ids,
         "child_to_inv": child_to_inv,
         "replied_child_ids": replied_child_ids,
-        "blackbox_injected": blackbox_injected,
+        "blackbox_injected": blackbox_injected if has_user_input else 0,
     }
 
 
@@ -321,11 +335,28 @@ def _aggregate(
     since: Optional[datetime] = None,
     until: Optional[datetime] = None,
 ) -> Dict[str, Any]:
-    transcript_files = sorted(
-        brain_dir.glob("*/.system_generated/logs/transcript.jsonl"),
-        key=lambda p: p.stat().st_mtime,
-        reverse=True,
-    )
+    skipped_missing_transcript = 0
+    transcript_entries: List[Tuple[Path, float]] = []
+    try:
+        brain_entries = list(brain_dir.iterdir())
+    except OSError:
+        brain_entries = []
+
+    for entry in brain_entries:
+        try:
+            if not entry.is_dir():
+                continue
+            tf = entry / ".system_generated" / "logs" / "transcript.jsonl"
+            st = tf.stat()
+            if not tf.is_file():
+                skipped_missing_transcript += 1
+                continue
+            transcript_entries.append((tf, st.st_mtime))
+        except OSError:
+            skipped_missing_transcript += 1
+            continue
+
+    transcript_entries.sort(key=lambda item: item[1], reverse=True)
 
     sessions_scanned = 0
     orchestrator_sessions = 0
@@ -350,11 +381,11 @@ def _aggregate(
     child_meta_from_parent: Dict[str, Dict[str, Any]] = {}
     recent_cutoff = datetime.now(timezone.utc) - timedelta(days=14)
 
-    for tf in transcript_files:
+    for tf, mtime in transcript_entries:
         cid = tf.parents[2].name
-        # Fast pre-filter by file mtime when since is set (mtime >= first_ts always)
+        # Fast pre-filter by cached file mtime when since is set (mtime >= first_ts always)
         if since:
-            mtime_dt = datetime.fromtimestamp(tf.stat().st_mtime, tz=timezone.utc)
+            mtime_dt = datetime.fromtimestamp(mtime, tz=timezone.utc)
             if mtime_dt < since:
                 continue
 
@@ -435,6 +466,7 @@ def _aggregate(
     hook_l0_leaks = 0
     hook_env_count = 0
     hook_router_leaks = 0
+    hook_blackbox_leaks = 0
 
     for ch in children:
         fam = ch["model_family"]
@@ -453,6 +485,8 @@ def _aggregate(
             hook_env_count += 1
         if ch["hook_router"]:
             hook_router_leaks += 1
+        if ch["hook_blackbox"]:
+            hook_blackbox_leaks += 1
 
         meta = child_meta_from_parent.get(ch["cid"], {})
         tn = meta.get("type_name", "unknown")
@@ -479,6 +513,7 @@ def _aggregate(
         "since": since.isoformat() if since else None,
         "until": until.isoformat() if until else None,
         "sessions_scanned": sessions_scanned,
+        "skipped_missing_transcript": skipped_missing_transcript,
         "orchestrator_sessions": orchestrator_sessions,
         "workflow_sessions": workflow_sessions,
         "swarm_sessions": swarm_sessions,
@@ -514,6 +549,7 @@ def _aggregate(
         "hook_telemetry_in_children": {
             "l0_memory_leaks": hook_l0_leaks,
             "router_probe_leaks": hook_router_leaks,
+            "blackbox_leaks": hook_blackbox_leaks,
             "env_probe_injected": hook_env_count,
             "children_checked": len(children),
         },
@@ -524,9 +560,11 @@ def _aggregate(
 def _print_summary(data: Dict[str, Any], label: str = "AGY Subagent Telemetry") -> None:
     ws = data["work_subagents"]
     ht = data["hook_telemetry_in_children"]
+    skipped = int(data.get("skipped_missing_transcript") or 0)
+    skip_note = f" (skipped missing transcript: {skipped})" if skipped else ""
     print(f"=== {label} ===")
     print(
-        f"Sessions scanned: {data['sessions_scanned']} | "
+        f"Sessions scanned: {data['sessions_scanned']}{skip_note} | "
         f"Orchestrators: {data['orchestrator_sessions']} | "
         f"Workflows: {data['total_workflows']} ({data['workflow_sessions']} convs) | "
         f"Swarms: {data['total_swarms']} ({data['swarm_sessions']} convs)"
@@ -548,9 +586,11 @@ def _print_summary(data: Dict[str, Any], label: str = "AGY Subagent Telemetry") 
         f"Cold-start floor (light work children): "
         f"min={ws['light_cold_start_min_input']:,} in | median={ws['light_cold_start_median_input']:,} in"
     )
+    bb_leaks = int(ht.get("blackbox_leaks") or 0)
     print(
         f"Hook hygiene in children ({ht['children_checked']}): "
-        f"L0_leaks={ht['l0_memory_leaks']} | router_leaks={ht['router_probe_leaks']} | env_probe={ht['env_probe_injected']}"
+        f"L0_leaks={ht['l0_memory_leaks']} | router_leaks={ht['router_probe_leaks']} | "
+        f"blackbox_leaks={bb_leaks} | env_probe={ht['env_probe_injected']}"
     )
     if data["children_tokens_by_family"]:
         print("Child token ledger by model family:")
@@ -636,6 +676,7 @@ def main() -> int:
     parser.add_argument("--brain-dir", default=str(DEFAULT_BRAIN_DIR), help="AGY brain directory")
     parser.add_argument("--save-baseline", metavar="PATH", help="Save aggregate baseline JSON")
     parser.add_argument("--compare", metavar="PATH", help="Compare sessions after baseline JSON")
+    parser.add_argument("--save-compare", metavar="PATH", help="Save aggregate before/after comparison JSON (with --compare)")
     parser.add_argument("--session", metavar="UUID", help="Inspect one parent conversation")
     parser.add_argument("--days", type=int, default=0, help="Only include sessions from last N days")
     parser.add_argument("--since", default="", help="ISO timestamp lower bound (UTC)")
@@ -655,6 +696,26 @@ def main() -> int:
         cutoff = _parse_iso(str(base.get("generated_at") or ""))
         post = _aggregate(brain_dir, since=cutoff)
         _print_compare(base, post)
+        if args.save_compare:
+            bw = base["work_subagents"]
+            pw = post["work_subagents"]
+            compare_payload = {
+                "generated_at": datetime.now(timezone.utc).isoformat(),
+                "cutoff_utc": base.get("generated_at"),
+                "before": base,
+                "after": post,
+                "delta": {
+                    "work_default_or_inherit_pp": round(pw["default_or_inherit_pct"] - bw["default_or_inherit_pct"], 1),
+                    "work_explicit_light_pp": round(pw["explicit_light_pct"] - bw["explicit_light_pct"], 1),
+                    "disk_artifact_rate_pp": round(pw["wrote_disk_pct"] - bw["wrote_disk_pct"], 1),
+                    "oversized_replies_ge_6k_delta": pw["oversized_replies_ge_6k"] - bw["oversized_replies_ge_6k"],
+                    "blackbox_active_sessions_delta": post["blackbox_active_sessions"] - base["blackbox_active_sessions"],
+                },
+            }
+            out_path = Path(args.save_compare)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_text(json.dumps(compare_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            print(f"\nComparison saved to: {out_path}")
         return 0
 
     since: Optional[datetime] = None

@@ -123,17 +123,17 @@ Every change freezes a pre-change baseline JSON inside its topic folder and runs
 
 ## Verified Telemetry
 
-All metrics below are measured directly from real local Antigravity (`v2.41.1` / `gemini-4-neon-xhigh`) transcripts on Windows 11—no synthetic benchmarks.
+All metrics below are measured directly from real local Antigravity (`v2.41.1` / `gemini-4-neon-xhigh`) transcripts on Windows—no synthetic benchmarks.
 
-| Metric | Pre-Probe Baseline (224 Sessions) | Topic 001 Validation (`session-001b` · 8 Agents) | Takeaway |
+| Metric | Pre-Tuning Baseline (`224` Sessions) | 14-Day Cohort (`437` Sessions · `--compare`) | Takeaway |
 | :--- | :---: | :---: | :--- |
-| **PS 5.1 Quoting / Parser Failures** | `140` errors | **`0 / 86`** | Eliminated via live here-string fact (`10×` organic adoption) |
-| **MSYS2 Python Missing-Pkg / SSL Fails** | `34` errors (`26 + 8`) | **`0 / 86`** | Eliminated via explicit `uv` (`50×`) & fuller Python (`4×`) |
-| **Text Search: `rg` vs `Select-String`** | `0` vs `198` (**`0.0%`**) | `10` vs `0` (**`100.0%`**) | Organic 100% switch with zero forced prompt rules |
-| **46KB `read_file` Truncations / Compacts** | `57` / `37` | **`0` / `0`** | Prefix cache held at **`89.4%`** across 196 turns |
-| **Newly Exposed Ceiling (Next Targets)** | `25.2%` sliced reads | `15.7%` sliced (`210` reads / `2.8 MB`) | Drove Topic 002 (`read-fuse`) & Topic 004 (`subagent-scalpel`) |
+| **Anti-Inertia (`tools / user-turn`)** | `18.10` | **`15.00`** (`-17.1%`) | Zero new-inertia tax across 23,624 tool calls |
+| **Command Failure Rate** | `12.0%` (`463 / 3,865`) | **`8.3%`** (`412 / 4,968`, `-3.7 pp`) | PS 5.1 quoting rate `-61%`; PySSL `8 → 0` |
+| **Text Search: `rg` vs `Select-String`** | `0` vs `198` (`0.0%`) | **`320` vs `76` (`80.8%`)** (`fd`: `0 → 24`) | Organic switch with zero forced prompt rules |
+| **Context Peak P90 / `>= 300K` Rate** | `342.6K` / `15.2%` | **`303.4K` (`-11.4%`) / `10.3%` (`-4.9 pp`)** | Paired with `read-fuse` (`98.58%` pass-through, `-96.1%` on `114` hits) |
+| **Subagent `default/inherit` (Topic 004)** | `86.4%` (`70 / 81` work) | **`0.0%`** (`0 / 42` work · `121` sessions) | `Helium` MoE `0 → 17`; `>= 6K` replies `21 → 2` |
 
-> Read the full synthesis in **[Topic 001 Report (`topics/001-env-probe/REPORT.md`)](topics/001-env-probe/REPORT.md)** ([简体中文](topics/001-env-probe/REPORT.zh-CN.md)).
+> Read the full cohorts in **[Topic 001](topics/001-env-probe/REPORT.md)** ([中文](topics/001-env-probe/REPORT.zh-CN.md)), **[Topic 002](topics/002-read-fuse/REPORT.md)** ([中文](topics/002-read-fuse/REPORT.zh-CN.md)), and **[Topic 004](topics/004-subagent-scalpel/REPORT.md)** ([中文](topics/004-subagent-scalpel/REPORT.zh-CN.md)).
 
 ---
 
@@ -170,7 +170,7 @@ python .\auditors\audit_agy.py --session <conversation-uuid>
 
 | Harness | Modules (`modules/`) | Transcript Auditors (`auditors/`) | Status |
 | :--- | :--- | :--- | :--- |
-| **Antigravity (AGY)** | `--harness agy` (`SessionStart` / `PreInvocation` / `PreToolUse` / `PostToolUse`) | [`audit_agy.py`](auditors/audit_agy.py) · [`audit_subagents.py`](auditors/audit_subagents.py) | Production-verified |
+| **Antigravity (AGY)** | `--harness agy` (`SessionStart` / `PreInvocation` / `PreToolUse` / `PostToolUse`) | [`audit_agy.py`](auditors/audit_agy.py) · [`audit_read_fuse.py`](auditors/audit_read_fuse.py) · [`audit_subagents.py`](auditors/audit_subagents.py) | Production-verified |
 | **Codex CLI** | `--harness codex` (`env-probe`, `subagent-scalpel`) | Planned | Probe format ready *(unverified in production)* |
 | **Claude Code** | `--harness claude-code` (`env-probe`, `subagent-scalpel`) | Planned | Probe format ready *(unverified in production)* |
 
@@ -204,10 +204,10 @@ Every optimization topic is archived in one self-contained folder under [`topics
 
 | Topic | Module | Scope | Status | Reports & Backing Evidence |
 | :---: | :--- | :--- | :---: | :--- |
-| **001** | [`env-probe`](modules/env-probe/) | **SessionStart Capability Unblinding** — Log-bloat diagnosis, 224-session baseline, zero-rule live env probe & 8-agent SDD proof | `Validated · Observing` | [EN](topics/001-env-probe/REPORT.md) · [中文](topics/001-env-probe/REPORT.zh-CN.md) · [`notes/`](topics/001-env-probe/notes/) |
-| **002** | [`read-fuse`](modules/read-fuse/) | **Tiered Physical Read Fuse** — Structural Log Profile for `>20KB` logs & AST outline for monoliths, 100% pass-through on regular code | `Deployed · Telemetry Pending` | [Topic Card](topics/002-read-fuse/README.md) · [Module README](modules/read-fuse/README.md) |
+| **001** | [`env-probe`](modules/env-probe/) | **SessionStart Capability Unblinding** — 224→437 session 14-day `--compare` proof, WindowsApps 0-byte alias filter & L0/L1 non-PATH discovery | `Validated` | [EN](topics/001-env-probe/REPORT.md) · [中文](topics/001-env-probe/REPORT.zh-CN.md) · [`data/`](topics/001-env-probe/data/) |
+| **002** | [`read-fuse`](modules/read-fuse/) | **Tiered Physical Read Fuse** — 425-session cohort (`98.58%` pass-through, `114` triggers, `-96.1%` payload compression, `-31.5%` 46KB truncation rate) | `Validated` | [EN](topics/002-read-fuse/REPORT.md) · [中文](topics/002-read-fuse/REPORT.zh-CN.md) · [`data/`](topics/002-read-fuse/data/) |
 | **003** | [`compaction-unblind`](modules/compaction-unblind/) | **Post-Compaction Unblinding & Runway Nudge** — 11-session 512K compaction autopsy, epoch-scoped recovery after `CHECKPOINT` & 0-token `440K` `/compact` nudge | `Validated · Active` | [512K 尸检与防失忆报告 (中文)](topics/003-compaction-unblind/REPORT.zh-CN.md) · [Module README](modules/compaction-unblind/README.md) |
-| **004** | [`subagent-scalpel`](modules/subagent-scalpel/) | **Subagent Scalpel** — 538-session baseline, `model_policy.json` (`T0–T3` + banned blocklist), `PreToolUse` gate & zero-token blackbox receipts | `Experimental · Early Deploy` | [设计方案与复查手册 (中文)](topics/004-subagent-scalpel/REPORT.zh-CN.md) · [Baseline Notes (EN)](topics/004-subagent-scalpel/notes/baseline.md) |
+| **004** | [`subagent-scalpel`](modules/subagent-scalpel/) | **Subagent Scalpel** — 538→121 session `--compare` (`default/inherit 86.4%→0.0%`, `Helium 0→17`), `PreToolUse` gate, blackbox receipts & structured-record leak fix | `Routing Validated · Re-Audit Pending` | [EN](topics/004-subagent-scalpel/REPORT.md) · [中文](topics/004-subagent-scalpel/REPORT.zh-CN.md) · [`data/`](topics/004-subagent-scalpel/data/) |
 
-> **Maturity note:** Topics marked `Validated` have completed empirical before/after verification; topics marked `Telemetry Pending` or `Experimental · Early Deploy` publish working code and frozen baselines early while full post-deploy cohort validation is still underway.  
+> **Maturity note:** Topics marked `Validated` have completed empirical before/after cohort verification; topics marked `Routing Validated · Re-Audit Pending` have validated primary routing gains while a surfaced isolation fix awaits post-deploy re-audit.  
 > Repository map for contributors/agents: [`AGENTS.md`](AGENTS.md) · Topic template: [`topics/TEMPLATE.md`](topics/TEMPLATE.md).

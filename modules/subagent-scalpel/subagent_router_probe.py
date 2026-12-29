@@ -123,13 +123,55 @@ def _save_state(path: Path, state: Dict[str, Any]) -> None:
         pass
 
 
+def _has_structured_user_input(raw: bytes) -> bool:
+    """Return True iff raw transcript JSONL contains a top-level USER_INPUT record.
+
+    Uses a fast raw-byte pre-check followed by exact JSON record type validation
+    so literal occurrences of `"USER_INPUT"` or `<USER_REQUEST>` inside GENERIC
+    tool outputs or PLANNER_RESPONSE tool arguments never misclassify a child
+    subagent as a human main session.
+    """
+    if b'"USER_INPUT"' not in raw:
+        return False
+    for ln in raw.splitlines():
+        if b'"USER_INPUT"' not in ln:
+            continue
+        try:
+            obj = json.loads(ln.decode("utf-8", errors="replace"))
+        except Exception:
+            continue
+        if isinstance(obj, dict) and obj.get("type") == "USER_INPUT":
+            return True
+    return False
+
+
+def _has_injected_routing_message(lines: List[bytes]) -> bool:
+    """Return True iff any SYSTEM_MESSAGE record in lines contains a hook-injected routing block."""
+    tag_bytes = ROUTING_TAG.encode("utf-8")
+    close_tag = "</subagent_model_routing>"
+    for ln in lines:
+        if tag_bytes not in ln or b'"SYSTEM_MESSAGE"' not in ln:
+            continue
+        try:
+            obj = json.loads(ln.decode("utf-8", errors="replace"))
+        except Exception:
+            continue
+        if isinstance(obj, dict) and obj.get("type") == "SYSTEM_MESSAGE":
+            content = str(obj.get("content") or "")
+            if ROUTING_TAG in content and close_tag in content:
+                prefix = content.split(ROUTING_TAG, 1)[0]
+                if "[Message]" not in prefix:
+                    return True
+    return False
+
+
 def _inspect_epoch_and_presence(raw: bytes) -> Tuple[int, bool, bool, str]:
     """Return (epoch_id, already_injected_in_epoch, has_user_input, latest_model).
 
     epoch_id is -1 before any main CHECKPOINT, or the step_index of the latest
     main-session CHECKPOINT (ignoring `# Browser Session Checkpoint`).
     """
-    has_user = b'"USER_INPUT"' in raw or b"<USER_REQUEST>" in raw
+    has_user = _has_structured_user_input(raw)
     tag_bytes = ROUTING_TAG.encode("utf-8")
 
     # Extract latest observed concrete model from tail (for passive drift detection)
@@ -153,20 +195,7 @@ def _inspect_epoch_and_presence(raw: bytes) -> Tuple[int, bool, bool, str]:
         # Epoch 0 fast path
         if tag_bytes not in raw:
             return -1, False, has_user, latest_model
-        for ln in raw.splitlines():
-            if tag_bytes not in ln or b'"SYSTEM_MESSAGE"' not in ln:
-                continue
-            try:
-                obj = json.loads(ln.decode("utf-8", errors="replace"))
-            except Exception:
-                continue
-            if (
-                isinstance(obj, dict)
-                and obj.get("type") == "SYSTEM_MESSAGE"
-                and ROUTING_TAG in str(obj.get("content") or "")
-            ):
-                return -1, True, has_user, latest_model
-        return -1, False, has_user, latest_model
+        return -1, _has_injected_routing_message(raw.splitlines()), has_user, latest_model
 
     lines = raw.splitlines()
     last_ckpt_idx: Optional[int] = None
@@ -193,22 +222,10 @@ def _inspect_epoch_and_presence(raw: bytes) -> Tuple[int, bool, bool, str]:
 
     if last_ckpt_idx is None:
         # Only non-main checkpoints existed
-        injected = tag_bytes in raw
-        return -1, injected, has_user, latest_model
+        return -1, _has_injected_routing_message(lines), has_user, latest_model
 
-    for ln in lines[last_ckpt_idx + 1 :]:
-        if tag_bytes not in ln or b'"SYSTEM_MESSAGE"' not in ln:
-            continue
-        try:
-            obj = json.loads(ln.decode("utf-8", errors="replace"))
-        except Exception:
-            continue
-        if (
-            isinstance(obj, dict)
-            and obj.get("type") == "SYSTEM_MESSAGE"
-            and ROUTING_TAG in str(obj.get("content") or "")
-        ):
-            return last_ckpt_step, True, has_user, latest_model
+    if _has_injected_routing_message(lines[last_ckpt_idx + 1 :]):
+        return last_ckpt_step, True, has_user, latest_model
 
     return last_ckpt_step, False, has_user, latest_model
 
@@ -325,6 +342,7 @@ def run_hook(
     if event != "PreInvocation":
         return {}
 
+    # AGY PreInvocation populates `lastUserInput` strictly for human turns (empty for subagents).
     last_user = str(data.get("lastUserInput") or "").strip()
     transcript_raw_path = str(data.get("transcriptPath") or data.get("transcript_path") or "")
     tp = _resolve_compact_transcript(transcript_raw_path)

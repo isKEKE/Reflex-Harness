@@ -123,17 +123,17 @@
 
 ## 实测遥测
 
-以下全部数据直接采自 Windows 11 本机真实 Antigravity（`v2.41.1` / `gemini-4-neon-xhigh`）会话日志，非合成榜单。
+以下全部数据直接采自 Windows 本机真实 Antigravity（`v2.41.1` / `gemini-4-neon-xhigh`）会话日志，非合成榜单。
 
-| 指标 | 探针前基线（224 会话） | Topic 001 首战验证（`session-001b` · 8 代理） | 结论 |
+| 指标 | 调优前基线（`224` 会话） | 14 天全量队列（`437` 会话 · `--compare`） | 结论 |
 | :--- | :---: | :---: | :--- |
-| **PS 5.1 引号 / 解析报错** | `140` 次 | **`0 / 86`** | 仅凭事实提示自然采用 Here-String `10×`，报错清零 |
-| **MSYS2 Python 缺包 / SSL 报错** | `34` 次（`26 + 8`） | **`0 / 86`** | 自然切换 `uv`（`50×`）与完整 Python（`4×`） |
-| **文本检索：`rg` vs `Select-String`** | `0` vs `198`（**`0.0%`**） | `10` vs `0`（**`100.0%`**） | 零强制规则下 100% 自发切换 |
-| **46KB 截断 / Compact 次数** | `57` / `37` | **`0` / `0`** | 196 轮平均前缀缓存命中率 **`89.4%`** |
-| **暴露的下一层上限（后续靶点）** | 切片率 `25.2%` | 切片率 `15.7%`（`210` 次 / `2.8 MB`） | 直接催生 Topic 002（`read-fuse`）与 Topic 004（`subagent-scalpel`） |
+| **反新惯性（`tools / user-turn`）** | `18.10` | **`15.00`**（`-17.1%`） | 23,624 次工具调用零新惯性税 |
+| **命令非零失败率** | `12.0%`（`463 / 3,865`） | **`8.3%`**（`412 / 4,968`，`-3.7 pp`） | PS 5.1 引号报错率 `-61%`；PySSL `8 → 0` |
+| **文本检索：`rg` vs `Select-String`** | `0` vs `198`（`0.0%`） | **`320` vs `76`（`80.8%`）**（`fd`: `0 → 24`） | 零强制规则下高比例自发切换 |
+| **上下文峰值 P90 / `>= 300K` 占比** | `342.6K` / `15.2%` | **`303.4K`（`-11.4%`）/ `10.3%`（`-4.9 pp`）** | 协同 `read-fuse`（`98.58%` 直通，`114` 次熔断压缩 `-96.1%`） |
+| **子代理默认裸奔率（Topic 004）** | `86.4%`（`70 / 81` 业务） | **`0.0%`**（`0 / 42` 业务 · `121` 会话） | `Helium` MoE `0 → 17`；`>= 6K` 返流 `21 → 2` |
 
-> 直接看完整归因与否决清单：**[Topic 001 终版分析报告（`topics/001-env-probe/REPORT.zh-CN.md`）](topics/001-env-probe/REPORT.zh-CN.md)**（[English](topics/001-env-probe/REPORT.md)）。
+> 查看各专题完整前后实证：**[Topic 001](topics/001-env-probe/REPORT.zh-CN.md)**（[EN](topics/001-env-probe/REPORT.md)）· **[Topic 002](topics/002-read-fuse/REPORT.zh-CN.md)**（[EN](topics/002-read-fuse/REPORT.md)）· **[Topic 004](topics/004-subagent-scalpel/REPORT.zh-CN.md)**（[EN](topics/004-subagent-scalpel/REPORT.md)）。
 
 ---
 
@@ -170,7 +170,7 @@ python .\auditors\audit_agy.py --session <conversation-uuid>
 
 | Harness | 调优模块（`modules/`） | 日志审计（`auditors/`） | 状态 |
 | :--- | :--- | :--- | :--- |
-| **Antigravity (AGY)** | `--harness agy`（`SessionStart` / `PreInvocation` / `PreToolUse` / `PostToolUse`） | [`audit_agy.py`](auditors/audit_agy.py) · [`audit_subagents.py`](auditors/audit_subagents.py) | 实战验证 |
+| **Antigravity (AGY)** | `--harness agy`（`SessionStart` / `PreInvocation` / `PreToolUse` / `PostToolUse`） | [`audit_agy.py`](auditors/audit_agy.py) · [`audit_read_fuse.py`](auditors/audit_read_fuse.py) · [`audit_subagents.py`](auditors/audit_subagents.py) | 实战验证 |
 | **Codex CLI** | `--harness codex`（`env-probe`、`subagent-scalpel`） | 规划中 | 探针格式就绪 *（尚未实战验证）* |
 | **Claude Code** | `--harness claude-code`（`env-probe`、`subagent-scalpel`） | 规划中 | 探针格式就绪 *（尚未实战验证）* |
 
@@ -204,10 +204,10 @@ Live SessionStart toolchain probe (factual local capabilities — not rigid rule
 
 | 专题编号 | 对应模块 | 优化范围 | 状态 | 报告与依据 |
 | :---: | :--- | :--- | :---: | :--- |
-| **001** | [`env-probe`](modules/env-probe/) | **SessionStart 动态能力摘眼罩** — 247K 日志黑洞诊断、224 会话基线、零强制探针与 8 代理 SDD 实测 | `已验证 · 持续观测` | [English](topics/001-env-probe/REPORT.md) · [简体中文](topics/001-env-probe/REPORT.zh-CN.md) · [`notes/`](topics/001-env-probe/notes/) |
-| **002** | [`read-fuse`](modules/read-fuse/) | **分层物理读文件熔断** — `>20KB` 日志自动结构化摘要、巨型源码 AST 骨架预览，普通源码 100% 直通 | `已部署 · 待补遥测` | [专题卡片](topics/002-read-fuse/README.md) · [模块说明](modules/read-fuse/README.md) |
+| **001** | [`env-probe`](modules/env-probe/) | **SessionStart 动态能力摘眼罩** — 224→437 会话 14 天 `--compare` 验证、WindowsApps 0 字节过滤与 L0/L1 非 PATH 去盲 | `已验证` | [English](topics/001-env-probe/REPORT.md) · [简体中文](topics/001-env-probe/REPORT.zh-CN.md) · [`data/`](topics/001-env-probe/data/) |
+| **002** | [`read-fuse`](modules/read-fuse/) | **分层物理读文件熔断** — 425 会话实测直通率 `98.58%`、`114` 次熔断载荷压缩 `-96.1%`、46KB 截断率 `-31.5%` | `已验证` | [English](topics/002-read-fuse/REPORT.md) · [简体中文](topics/002-read-fuse/REPORT.zh-CN.md) · [`data/`](topics/002-read-fuse/data/) |
 | **003** | [`compaction-unblind`](modules/compaction-unblind/) | **512K 压缩尸检与防失忆恢复** — 11 场长会话实证、按周期恢复文件/媒体/Skill 坐标与 0 Token `440K` `/compact` 提醒 | `已验证 · 实战中` | [512K 尸检与防失忆报告](topics/003-compaction-unblind/REPORT.zh-CN.md) · [模块说明](modules/compaction-unblind/README.md) |
-| **004** | [`subagent-scalpel`](modules/subagent-scalpel/) | **Subagent Scalpel 动态路由、物理门禁与黑匣子底单** — 538 会话基线、`model_policy.json`（`T0–T3` + 禁模黑名单）、`PreToolUse` 护栏与零 Token 测谎索引 | `实验阶段 · 刚部署` | [设计方案与复查手册](topics/004-subagent-scalpel/REPORT.zh-CN.md) · [英文基线记录](topics/004-subagent-scalpel/notes/baseline.md) |
+| **004** | [`subagent-scalpel`](modules/subagent-scalpel/) | **Subagent Scalpel 动态路由、物理门禁与黑匣子底单** — 538→121 会话 `--compare`（裸奔率 `86.4%→0.0%`、`Helium 0→17`）与结构化防泄漏修复 | `路由已验证 · 泄漏修复待复验` | [English](topics/004-subagent-scalpel/REPORT.md) · [简体中文](topics/004-subagent-scalpel/REPORT.zh-CN.md) · [`data/`](topics/004-subagent-scalpel/data/) |
 
-> **成熟度说明**：标为「已验证」的专题已完成真实前后数据闭环；标为「待补遥测」或「实验阶段 · 刚部署」的专题先公开设计思路、可运行代码与冻结基线，尚未完成完整周期的实战归因验证。  
+> **成熟度说明**：标为「已验证」的专题已完成真实前后队列数据闭环；标为「路由已验证 · 泄漏修复待复验」的专题已完成主路由假设的前后实证，同时将队列审计暴露的隔离缺陷修复并待上线复验。  
 > 仓库目录地图见 [`AGENTS.md`](AGENTS.md) · 新专题模板见 [`topics/TEMPLATE.md`](topics/TEMPLATE.md)。

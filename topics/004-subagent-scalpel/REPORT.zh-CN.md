@@ -1,20 +1,31 @@
 # Topic 004 · Subagent Scalpel（手术刀式子代理动态路由、门禁与黑匣子底单）
 
-[全部专题索引](../README.md) · [返回 README](../../README.zh-CN.md) · [底层基线记录](notes/baseline.md) · [模块源码](../../modules/subagent-scalpel/)
+[English](REPORT.md) · **简体中文** · [全部专题索引](../README.md) · [返回 README](../../README.zh-CN.md) · [底层基线记录](notes/baseline.md) · [模块源码](../../modules/subagent-scalpel/)
 
 > **定位**：在不引入重型常驻 Swarm、不牺牲上下文洁净度、不偷烧算力额度的前提下，将 Subagent 升级为 `Reflex-Harness` 体系里的**自动手术刀**，并根治“只回传结论导致中间证据丢失 / 半真半假级联污染”的顽疾。
 >
-> **状态**：`Experimental · Early Deploy`（538 会话基线已冻结、模块与单测已上线，**尚未完成完整周期的实战前后归因验证**；预计运行一周后用 `audit_subagents.py --compare` 补齐实证数据）。
+> **底层依据**：[`data/subagent_baseline_2026-12-25.json`](data/subagent_baseline_2026-12-25.json) · [`data/compare_2026-12-29.json`](data/compare_2026-12-29.json) · [`auditors/audit_subagents.py`](../../auditors/audit_subagents.py) · [`tests/test_subagent_scalpel.py`](../../tests/test_subagent_scalpel.py)
+>
+> **状态**：`Routing Validated · Leak Fix Pending Post-Deploy Re-Audit`（`2026-12-29` 已完成部署后 4 天 `121` 会话 `--compare` 回归：业务子代理默认旗舰裸奔率 **`86.4% → 0.0%`**；同轮审计抓出的子代理字节误检泄漏与审计脚本空目录崩溃已全部根治并锁入回归测试，待同步上线后复验泄漏归零）。
 
 ---
 
-## 一、538 场历史会话基线（为什么要动这把刀）
+## 一、Before vs. After 实证对照（`538` 历史基线 vs. `121` 部署后会话）
 
-通过 [`auditors/audit_subagents.py`](../../auditors/audit_subagents.py) 对本机全量 538 份 AGY 会话日志冻结基线（[`data/subagent_baseline_2026-12-25.json`](data/subagent_baseline_2026-12-25.json)），暴露出四组硬数据：
+通过 `python auditors/audit_subagents.py --compare topics/004-subagent-scalpel/data/subagent_baseline_2026-12-25.json --save-compare topics/004-subagent-scalpel/data/compare_2026-12-29.json` 采集部署前后全量对比（[`data/compare_2026-12-29.json`](data/compare_2026-12-29.json)）：
 
-- **86.4% 默认旗舰裸奔**：81 次业务型子代理（排除 `browser` 与生图）中，**70 次（86.4%）省略 `Model` 或直接 `inherit`**，把主会话 `XHigh` 溢价直接带进确定性编译与运维；显式指定旗舰努力档（如 `Neon High` vs `XHigh`）为 **0 次**，高性价比 MoE 模型 **Helium** 利用率为 **0%**。
-- **48.8% 存在隐藏内部报错**：80 个业务子代理里，有 **39 个（48.8%）**在内部执行时踩过非零退出码或工具报错——若子代理口头总结时轻描淡写带过，主会话完全盲区。
-- **返流反污染与冷启动地板**：21 次子代理回传超过 6,000 字符（最高 **19,177 字符**，典型来自只读 `research` 无法落盘导致散文倒灌主窗）；而最轻的子代理冷启动地板中位数高达 **33,642 fresh input tokens**（说明 `<= 3` 步小活乱开子代理必亏）。
+| 观测维度 | 调优前基线（`538` 会话 · `2026-12-25`） | 部署后队列（`121` 会话 · `2026-12-29`） | 变化与裁决 |
+| :--- | :---: | :---: | :--- |
+| **业务子代理调用（非 browser/生图）** | `81` 次 | `42` 次（`22` 场编排会话） | 真实生产编排样本 |
+| **默认省略 / `inherit` 裸奔率** | `70 / 81`（`86.4%`） | **`0 / 42`（`0.0%`）** | **`-86.4 pp`** — 彻底消灭隐式 `xhigh` 溢价 |
+| **显式轻量 / MoE 路由率（`Helium`）** | `11 / 81`（`13.6%`，`0` 次 Helium） | **`17 / 42`（`40.5%`，`17` 次 Helium）** | **`+26.9 pp`** — `Helium` MoE 档位稳定启用 |
+| **显式旗舰努力档（`Neon High`）** | `0 / 81`（`0.0%`） | **`25 / 42`（`59.5%`）** | 精确分级生效；禁模 `Carbon` 触发 **`0`** 次 |
+| **子代理写盘落果率** | `60 / 80`（`75.0%`） | **`37 / 42`（`88.1%`）** | **`+13.1 pp`** |
+| **超长散文返流（`>= 6,000` 字符）** | `21 / 80`（`26.3%`，最高 `19,177` 字符） | **`2 / 42`（`4.8%`，最高 `21,592` 字符）** | **`-21.5 pp`**（残余 `2` 例均来自只读 `research`） |
+| **主会话黑匣子底单激活会话** | `0` | **`20`**（`20 / 22` 编排主会话） | 零 Token 测谎底单全面生效 |
+| **子代理隔离 · L0 个人记忆泄漏** | `138 / 229`（`60.3%`） | **`0 / 60`（`0.0%`）** | 个人记忆零泄漏进子代理 |
+| **子代理隔离 · 路由/黑匣子误注入** | `0 / 229` | **`11 / 60`（`18.3%`）** *（修复前窗口）* | **实弹抓出活体 Bug**（字节扫描误判），已根治待上线复验 |
+| **审计脚本空脑目录容错** | 抛 `FileNotFoundError` 崩溃 | **优雅跳过 `2` 个空目录（`0` 崩溃）** | 已加固并计入 `skipped_missing_transcript` |
 
 ---
 
@@ -29,48 +40,43 @@
      - **`T2_flagship`**：`Gemini Neon (High)` — 标准旗舰主力：复杂模块设计、高密度多模态考据、逆向证伪（省掉 `XHigh` 溢价）
      - **`T3_flagship_max`**：`Gemini Neon (XHigh)` — 顶格天花板：艺术探索/风格母本、高歧义顶层架构、顽固尾部排障
      - **硬黑名单 `banned`**：`Gemini Carbon*`、`Orchestrator (Carbon)`（Google 多倍配额消耗 Bug，物理封杀）
-2. **主脑活路由与自动触发反射 · [`modules/subagent-scalpel/subagent_router_probe.py`](../../modules/subagent-scalpel/subagent_router_probe.py)**（`PreInvocation`，~554 tokens，每压缩周期仅注入 1 次）  
-   - AGY `SessionStart` 返回 `{}`，确保 **0% 泄漏到子代理**；仅在人类主会话首轮与每次主 `CHECKPOINT` 压缩后注入 `<subagent_model_routing>`。
-   - 显式声明用户已授权的精确 `(Model, Effort)` 列表（解锁 AGY `invoke_subagent` 的精确模型+推理档位参数），并内嵌四条自动派发触发器、并发阶梯、与承重墙 `O(1)` 抽检纪律。
-   - **被动模型漂移提醒（0 模型 Token）**：发现不在 `known_observed_models` 里的新模型时，通过 `metadata.user_markdown` 弹一行提醒，**绝不自动盲切**到未验证的新版本（防止 GPT-6.2 翻车类事故）。
+2. **主脑活路由与自动触发反射 · [`modules/subagent-scalpel/subagent_router_probe.py`](../../modules/subagent-scalpel/subagent_router_probe.py)**（`PreInvocation`，脚本实测 **`2,219 chars` / `~554 tokens`**，每压缩周期仅注入 1 次）  
+   - *Token 实测口径说明*：运行 `python modules/subagent-scalpel/subagent_router_probe.py --harness agy --inspect` 实测 `<subagent_model_routing>` 实际注入块为 **`2,219 chars`（按 4 chars/tok 计 `~554 tokens`）**；早期跨仓文档记录的 `2,336 chars` / `~584 tok` 系误把 `--inspect` 终端输出自带的两行诊断头（`# Policy:` 与 `# Harness:`）一并计入所致；而 AGY 运行时外层 `<SYSTEM_MESSAGE>` 包装后落盘总长为 `2,464 chars`（`~616 tok`）。
+   - AGY `SessionStart` 返回 `{}`；`PreInvocation` 严格校验 Hook 协议层 `lastUserInput` 或转写顶层结构化 JSON 记录 `type == "USER_INPUT"`（彻底弃用原始字节子串扫描），仅在人类主会话首轮与每次主 `CHECKPOINT` 压缩后注入 `<subagent_model_routing>`。
+   - **被动模型漂移提醒（0 模型 Token）**：发现不在 `known_observed_models` 里的新模型时，通过 `metadata.user_markdown` 弹一行提醒，**绝不自动盲切**到未验证的新版本。
 3. **发射前物理门禁 · [`modules/subagent-scalpel/subagent_gate.py`](../../modules/subagent-scalpel/subagent_gate.py)**（`PreToolUse`，`matcher: "invoke_subagent"`）  
    - **硬拦黑名单（`deny`）**：命中 `banned`（如 Carbon）跨所有子代理类型直接封杀；
    - **禁省略 `Model`（`deny`）**：业务子代理必须显式填 `Model`，彻底消灭 86.4% 惯性默认旗舰（`browser` / `image-generator` 直通）；
    - **钱包护栏（`ask`）**：`T0/T1`（Helium/Hydrogen/flash）静默全自动放行；同一波次并发拉起 **`>= 3` 路 `T2/T3` 旗舰**时触发 AGY 原生确认弹窗；
    - **只读倒灌护栏（`ask`）**：并发 `>= 3` 路无字数上限的只读 `research` 子代理时弹窗提醒改用落盘模式。
 4. **零 Token 测谎底单与 260K 卸荷信号 · [`modules/subagent-scalpel/subagent_blackbox.py`](../../modules/subagent-scalpel/subagent_blackbox.py)**（`PreInvocation`，`< 2 ms` 快路径）  
-   - 每当子代理回传（`sender=<child-uuid>`），纯本地扫描子日志并向主会话附 `<subagent_blackbox_index>`：展示**真实模型与 Token 花费、实际读过的文件/媒体、写盘文件、客观红灯标记**（`HIDDEN_ERRORS` 附精确报错步号、`ZERO_TOOL_GROUNDING`、`LIGHT_MODEL_NO_DISK_ARTIFACT`、`BLOAT_REPLY`）以及指向 `transcript_full.jsonl` 的 `rg -n` 钻取路径。
-   - 主会话处于 **260K–440K（Context Rot 期）** 时每周期触发一次 1 行 `<context_pressure_signal>`，提示优先把脏活甩给 `T0/T1` 子代理（440K 以上交给 `compaction_unblind.py`）。
+   - 同样基于结构化 `type == "USER_INPUT"` 与协议层 `lastUserInput` 严格隔离人类主会话；每当子代理回传（`sender=<child-uuid>`），纯本地扫描子日志并向主会话附 `<subagent_blackbox_index>`（真实模型、Token、读写覆盖、客观红灯与 `rg -n` 钻取路径）。
+   - 主会话处于 **260K–440K（Context Rot 期）** 时每周期触发一次 1 行 `<context_pressure_signal>`，提示优先把脏活甩给 `T0/T1` 子代理。
 
 ---
 
-## 三、日常热维护：如何 10 秒换新模型 / 拉黑毒模型
+## 三、队列审计暴露并根治的两处真实缺陷
 
-直接编辑 `~/.gemini/config/subagent-scalpel/model_policy.json`（或让 Agent 帮改），**无需改任何代码、Rule 或重启服务，下一轮新会话立即热生效**：
-
-- **升级同档新模型**：只改 `harnesses.agy.tiers.<tier>.model` 那 1 行，并把新模型 ID 补进 `known_observed_models`。
-- **紧急拉黑翻车模型**：往 `harnesses.<name>.banned` 追加一条 `{"pattern": "...", "reason": "..."}`，门禁立即 100% 物理拦截。
-- **切到 Codex / Pi / Claude Code**：复用同一份 `model_policy.json`，启动参数改 `--harness codex` / `--harness pi` / `--harness claude-code` 即可。
+1. **跨边界字节扫描误检泄漏（部署后 4 天窗口内 `11 / 60` 子代理中招）**：  
+   - **根因**：旧版 `subagent_router_probe.py` 与 `subagent_blackbox.py` 用 `b'"USER_INPUT"' in raw or b"<USER_REQUEST>" in raw` 扫描原始转写字节；只要子代理在 `GENERIC` 工具输出或 `PLANNER_RESPONSE` 工具参数里读到上述字面量（如审计源码或 `rg` 检索转写），就会被误判为人类主会话，同时误注入 `<subagent_model_routing>` 与 `<subagent_blackbox_index>`（11 例全部确认为 0 条真实 `USER_INPUT` 的子代理）。
+   - **根治**：改为结构化 JSONL 顶层记录类型判定（`isinstance(obj, dict) and obj.get("type") == "USER_INPUT"`）+ 完整开闭标签校验，并在 [`tests/test_subagent_scalpel.py`](../../tests/test_subagent_scalpel.py) 中锁死回归测试。
+2. **审计器空脑目录崩溃与底单计数串台**：  
+   - **根因**：`audit_subagents.py` 未捕获缺失 `transcript.jsonl` 的空目录 `OSError`/`FileNotFoundError`，且仅按开标签 `<subagent_blackbox_index>` 统计导致把 `<subagent_model_routing>` 正文里的引用误算进 `blackbox_active_sessions`。
+   - **根治**：目录枚举全程 `try/except OSError` 优雅跳过并计入 `skipped_missing_transcript`；要求完整底单标记且仅计人类主会话进 `blackbox_active_sessions`，子代理误注入单列为 `hook_telemetry_in_children.blackbox_leaks`。
 
 ---
 
-## 四、下周复查清单（Review Runbook）
+## 四、日常热维护与复查命令
 
-运行一周真实工作流后，用以下三条命令做客观 Before / After 回归：
+直接编辑 `~/.gemini/config/subagent-scalpel/model_policy.json` 即可秒级热更新模型档位或禁模黑名单，无需改代码或重启。复查回归命令：
 
 ```powershell
-# 1. Subagent 专项前后对比（核心看 default/inherit 降幅、Helium 启用率、>=6K 返流与黑匣子覆盖）
-python .\auditors\audit_subagents.py --compare .\topics\004-subagent-scalpel\data\subagent_baseline_2026-12-25.json
+# 1. Subagent 专项前后对比并落盘聚合快照
+python .\auditors\audit_subagents.py --compare .\topics\004-subagent-scalpel\data\subagent_baseline_2026-12-25.json --save-compare .\topics\004-subagent-scalpel\data\compare_2026-12-29.json
 
-# 2. 抽查某场重点会话的全部子代理实际路由与花费
-python .\auditors\audit_subagents.py --session <conversation-uuid>
+# 2. 核验路由块精确字符/Token 口径
+python .\modules\subagent-scalpel\subagent_router_probe.py --harness agy --inspect
 
-# 3. 回归防新惯性检验（确认缓存命中率与 tools/user-turn 无回落）
+# 3. 回归防新惯性检验（确认 tools/user-turn 无回落）
 python .\auditors\audit_agy.py --compare .\topics\001-env-probe\data\baseline_2026-12-15.json
 ```
-
-**重点审视的 4 个调优旋钮**：
-1. `subagent_gate.py` 禁省略 `Model` 引发的重试是否极少且快速收敛，还是出现无谓摩擦？
-2. `T0 = Gemini Helium (Low)` 与 `T1 = Gemini Helium (Medium/High)` 在真实编译、代码扫描与粗筛中的质量与速度表现如何？是否有场景需要微调档位？
-3. `subagent_blackbox.py` 的红灯标记（尤其 `HIDDEN_ERRORS` 与 `LIGHT_MODEL_NO_DISK_ARTIFACT`）是否真正帮你拦住过“半真半假”污染？
-4. 若某项指标无正收益或带来步数膨胀，直接改 `model_policy.json` 参数或回滚 `hooks.json` 里的 `subagent-scalpel` 段落即可一键还原。

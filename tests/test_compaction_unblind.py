@@ -405,3 +405,32 @@ def test_pre_compact_runway_nudge_once_per_epoch_and_subagent_safe(tmp_path: Pat
     third = cu._run_hook("agy", "PreInvocation", payload)
     assert "450K / 512K" in third["injectSteps"][0]["systemMessage"]["metadata"]["user_markdown"]
     assert cu._run_hook("agy", "PreInvocation", payload) == {}
+
+
+def test_pre_compact_nudge_ignores_literal_user_input_marker_in_generic_output(tmp_path: Path) -> None:
+    """Structured USER_INPUT check must reject transcripts that only mention "USER_INPUT" in tool output."""
+    tp = tmp_path / "child_nudge.jsonl"
+    _write_jsonl(
+        tp,
+        [
+            {"step_index": 0, "type": "SYSTEM_MESSAGE", "content": "Assigned task"},
+            {"step_index": 1, "type": "GENERIC", "content": 'if b\'"USER_INPUT"\' not in raw:\n{"type": "USER_INPUT"}'},
+            {
+                "step_index": 2,
+                "type": "PLANNER_RESPONSE",
+                "input_tokens": 20000,
+                "cache_read_tokens": 440000,
+            },
+        ],
+    )
+    out = cu._run_hook(
+        "agy",
+        "PreInvocation",
+        {
+            "conversationId": "c-literal-nudge",
+            "transcriptPath": str(tp),
+            "artifactDirectoryPath": str(tmp_path),
+            "lastUserInput": "even-if-non-empty",
+        },
+    )
+    assert out == {}

@@ -180,6 +180,47 @@ def _fmt_k(n: int) -> str:
     return str(n)
 
 
+def _has_structured_user_input(raw: bytes) -> bool:
+    """Return True iff raw transcript JSONL contains a top-level USER_INPUT record.
+
+    Prevents child subagents reading code/logs containing literal `"USER_INPUT"`
+    or `<USER_REQUEST>` strings from triggering parent-only blackbox receipts
+    or context pressure signals.
+    """
+    if b'"USER_INPUT"' not in raw:
+        return False
+    for ln in raw.splitlines():
+        if b'"USER_INPUT"' not in ln:
+            continue
+        try:
+            obj = json.loads(ln.decode("utf-8", errors="replace"))
+        except Exception:
+            continue
+        if isinstance(obj, dict) and obj.get("type") == "USER_INPUT":
+            return True
+    return False
+
+
+def _has_injected_pressure_signal(lines: List[bytes]) -> bool:
+    """Return True iff any SYSTEM_MESSAGE in lines contains a hook-injected pressure block."""
+    tag_bytes = PRESSURE_TAG.encode("utf-8")
+    close_tag = "</context_pressure_signal>"
+    for ln in lines:
+        if tag_bytes not in ln or b'"SYSTEM_MESSAGE"' not in ln:
+            continue
+        try:
+            obj = json.loads(ln.decode("utf-8", errors="replace"))
+        except Exception:
+            continue
+        if isinstance(obj, dict) and obj.get("type") == "SYSTEM_MESSAGE":
+            content = str(obj.get("content") or "")
+            if PRESSURE_TAG in content and close_tag in content:
+                prefix = content.split(PRESSURE_TAG, 1)[0]
+                if "[Message]" not in prefix:
+                    return True
+    return False
+
+
 def _find_epoch_start(lines: List[bytes]) -> Tuple[int, int, bool]:
     """Return (start_line_idx, epoch_id, is_browser_subagent)."""
     for idx in range(len(lines) - 1, -1, -1):
@@ -490,8 +531,9 @@ def run_hook(
     except OSError:
         return {}
 
+    # AGY PreInvocation populates `lastUserInput` strictly for human turns (empty for subagents).
     last_user = str(data.get("lastUserInput") or "").strip()
-    has_user = bool(last_user) or (b'"USER_INPUT"' in raw) or (b"<USER_REQUEST>" in raw)
+    has_user = bool(last_user) or _has_structured_user_input(raw)
     if not has_user:
         return {}
 
@@ -509,7 +551,8 @@ def run_hook(
     if is_browser:
         return {}
 
-    conv_id = str(data.get("conversationId") or data.get("sessionId") or tp.parents[2].name)
+    fallback_cid = tp.parents[2].name if len(tp.parents) >= 3 else "default"
+    conv_id = str(data.get("conversationId") or data.get("sessionId") or fallback_cid)
     st_path = _state_file_path(data)
     state = _load_state(st_path)
     rec = state.get(conv_id)
@@ -548,7 +591,7 @@ def run_hook(
 
     # 2. 260K Context Rot offload signal (once per compaction epoch)
     if needs_pressure and epoch_id not in nudged_epochs:
-        if PRESSURE_TAG.encode("utf-8") not in b"\n".join(lines[start_idx:]):
+        if not _has_injected_pressure_signal(lines[start_idx:]):
             msg = (
                 f"{PRESSURE_TAG}\n"
                 f"Main context reached ~{latest_tokens // 1000}K/512K (Context Rot zone). "

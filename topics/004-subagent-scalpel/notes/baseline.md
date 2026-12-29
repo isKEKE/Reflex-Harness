@@ -1,11 +1,11 @@
 # Topic 004 Baseline Notes: Subagent Scalpel — Dynamic Tier Routing, Physical Gate & Epistemic Blackbox Receipts
 
-> **Synthesized in**: [Topic 004 Report (简体中文)](../REPORT.zh-CN.md) · **Module**: [`modules/subagent-scalpel/`](../../../modules/subagent-scalpel/)
+> **Synthesized in**: [Topic 004 Report (EN)](../REPORT.md) · [简体中文](../REPORT.zh-CN.md) · **Module**: [`modules/subagent-scalpel/`](../../../modules/subagent-scalpel/)
 
 - **Date**: 2026-12-25
 - **Harness / Model**: Antigravity App / Gemini 4 Neon (`xhigh` / `high`) + Helium (`low` / `medium` / `high`) + Hydrogen (`flash`)
 - **Environment**: Windows 11, PowerShell 5.1 (UTF-8), Python stdlib only
-- **Status**: `Experimental · Early Deploy` *(538-session baseline frozen and module deployed; full post-deploy cohort validation pending ~1 week via `audit_subagents.py --compare`)*
+- **Status**: `Routing Validated · Leak Fix Pending Post-Deploy Re-Audit` *(538-session baseline frozen; 4-day 121-session `--compare` completed on `2026-12-29`)*
 
 ## 1. Trigger & Hypothesis
 
@@ -51,8 +51,9 @@ Deployed globally to `~/.gemini/config/subagent-scalpel/` and wired into `~/.gem
      - `T3_flagship_max`: `Gemini Neon (XHigh)`
      - `banned`: `Gemini Carbon*`, `Orchestrator (Carbon)`
    - Includes cross-harness sections (`codex`, `pi`, `claude-code`) and `known_observed_models` for passive zero-token drift alerts.
-2. **`modules/subagent-scalpel/subagent_router_probe.py` (`PreInvocation`, ~554 tokens once per compaction epoch)**:
-   - AGY `SessionStart` returns `{}` (guaranteeing **0% child subagent leakage**).
+2. **`modules/subagent-scalpel/subagent_router_probe.py` (`PreInvocation`, `2,219 chars` / `~554 tokens` once per compaction epoch)**:
+   - *Measured budget*: `--harness agy --inspect` emits `2,219 chars` (`~554 tokens` at 4 chars/tok) for the `<subagent_model_routing>` block itself (total `--inspect` stdout with 2 CLI header lines is `2,336 chars` / `~584`, which explained an earlier cross-repo note).
+   - AGY `SessionStart` returns `{}`; `PreInvocation` strictly verifies hook-level `lastUserInput` or a top-level structured JSON `type == "USER_INPUT"` record (fixing the raw-byte false-positive leak observed during the first 4 days).
    - Injects `<subagent_model_routing>` once on Turn 1 and once after each main-session `CHECKPOINT` compaction, explicitly authorizing exact `(Model, Effort)` selection, 4 proactive dispatch triggers, concurrency ladder, and conditional load-bearing spot-checks.
    - Emits a 0-model-token `metadata.user_markdown` drift notice if an unobserved concrete model appears (never auto-switches tiers onto unverified releases).
 3. **`modules/subagent-scalpel/subagent_gate.py` (`PreToolUse`, `matcher: "invoke_subagent"`)**:
@@ -69,22 +70,22 @@ Deployed globally to `~/.gemini/config/subagent-scalpel/` and wired into `~/.gem
 - No forced every-time verification loop (avoids unnecessary verification/reread tax on clean deterministic runs);
 - Existing `session_env_probe.py`, `compaction_unblind.py`, and `read_fuse.py` remain untouched.
 
-## 4. Measured Results (After)
+## 4. Measured Results (After — 4-Day Cohort, `2026-12-29`)
 
-*Pending 1-week observation window.* Run next week:
+Snapshot: [`data/compare_2026-12-29.json`](../data/compare_2026-12-29.json) (`121` post-deploy sessions, `2` empty brain dirs gracefully skipped, `42` work subagent calls, `60` total children):
 
-```powershell
-python .\auditors\audit_subagents.py --compare .\topics\004-subagent-scalpel\data\subagent_baseline_2026-12-25.json
-```
-
-Target success criteria for review:
-- Work `default_or_inherit_pct`: `86.4%` → `< 25%`
-- `T0/T1` Helium adoption: `0%` → active on deterministic builds, ops, and Map triage
-- Banned `Carbon` invocations: `0`
-- `router_probe_leaks` in children: `0`
-- `oversized_replies_ge_6k`: trending to `0`
-- Zero spike in retry loops or KV Prefix Cache degradation (verify via `audit_agy.py --compare`).
+| Metric | Baseline (`2026-12-25`) | Post-Deploy (`2026-12-29`) | Delta |
+| :--- | :---: | :---: | :---: |
+| Work `default_or_inherit_pct` | `86.4%` (`70/81`) | **`0.0%`** (`0/42`) | **`-86.4 pp`** |
+| Work `explicit_light_pct` (`Helium`) | `13.6%` (`11/81`, `0` Helium) | **`40.5%`** (`17/42`, `17` Helium) | **`+26.9 pp`** |
+| Work `explicit_flagship` | `0` | **`25`** (`Neon High`) | **`+25`** |
+| Disk artifact rate (`wrote_disk_pct`) | `75.0%` (`60/80`) | **`88.1%`** (`37/42`) | **`+13.1 pp`** |
+| Oversized replies (`>= 6,000` chars) | `21` (`26.3%`) | **`2`** (`4.8%`) | **`-19`** |
+| Genuine parent `blackbox_active_sessions` | `0` | **`20`** (`20/22` orchestrators) | **`+20`** |
+| Child `l0_memory_leaks` | `138 / 229` (`60.3%`) | **`0 / 60`** (`0.0%`) | **`-60.3 pp`** |
+| Child `router_probe_leaks` / `blackbox_leaks` | `0 / 229` | **`11 / 60`** (`18.3%`) *(pre-fix)* | Caught raw-byte bug; fixed in code |
 
 ## 5. Newly Exposed Ceiling & Verdict
 
-`Observing` — scheduled for 7-day empirical review.
+- **Routing & Gate**: **`Validated`** — `default/inherit` hit `0.0%`, `Helium` adoption climbed to `40.5%` (`17` children), `Carbon` remained `0`, and `audit_agy.py --compare` confirmed `tools/user-turn` improved (`18.1 → 15.0`).
+- **Isolation Fix Pending Post-Deploy Re-Audit**: The `11/60` pre-fix `router_probe_leaks` and `blackbox_leaks` were caused by raw byte scanning (`b'"USER_INPUT"'` / `b"<USER_REQUEST>"`) matching literals inside child tool outputs/arguments. Fixed via structured JSON record checks (`type == "USER_INPUT"`) and locked down in `tests/test_subagent_scalpel.py`; re-run `audit_subagents.py --since <deploy-ts>` after syncing hooks to confirm `0/N`.

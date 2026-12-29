@@ -526,9 +526,17 @@ def test_auditor_and_cli_smoke(tmp_path: Path) -> None:
     assert agg["work_subagents"]["wrote_disk"] == 1
     assert agg["work_subagents"]["had_hidden_errors"] == 1
 
-    # End-to-end CLI smoke check on router probe
+    # End-to-end CLI smoke check on router probe (explicit --policy for hermeticity)
     proc = subprocess.run(
-        [sys.executable, str(REPO_ROOT / "modules" / "subagent-scalpel" / "subagent_router_probe.py"), "--harness", "agy", "--inspect"],
+        [
+            sys.executable,
+            str(REPO_ROOT / "modules" / "subagent-scalpel" / "subagent_router_probe.py"),
+            "--harness",
+            "agy",
+            "--policy",
+            str(POLICY_FILE),
+            "--inspect",
+        ],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -536,3 +544,261 @@ def test_auditor_and_cli_smoke(tmp_path: Path) -> None:
     )
     assert "<subagent_model_routing>" in proc.stdout
     assert "Gemini Helium (Low)" in proc.stdout
+    assert "chars=2219 | ~554 tokens" in proc.stdout
+
+
+# ---------------------------------------------------------------------------
+# 5. Regression tests: cross-boundary leak isolation & empty brain dir resilience
+# ---------------------------------------------------------------------------
+
+
+def test_router_probe_ignores_literal_markers_in_child_transcript(tmp_path: Path) -> None:
+    """Child subagent reading code/logs with literal USER_INPUT or <USER_REQUEST>
+    must NOT trigger <subagent_model_routing> injection.
+    """
+    child_tp = tmp_path / "child_literal_markers" / ".system_generated" / "logs" / "transcript.jsonl"
+    _write_jsonl(
+        child_tp,
+        [
+            {"step_index": 0, "type": "SYSTEM_MESSAGE", "content": "Assigned audit task; watch out for <USER_REQUEST>"},
+            {
+                "step_index": 1,
+                "type": "PLANNER_RESPONSE",
+                "model": "gemini-4-helium-medium",
+                "tool_calls": [
+                    {
+                        "name": "run_command",
+                        "args": {"CommandLine": 'rg -n "\\"USER_INPUT\\"|<USER_REQUEST>" modules/'},
+                    }
+                ],
+            },
+            {
+                "step_index": 2,
+                "type": "GENERIC",
+                "content": 'has_user = b\'"USER_INPUT"\' in raw or b"<USER_REQUEST>" in raw\n{"type": "USER_INPUT"}',
+            },
+        ],
+    )
+    out = srp.run_hook(
+        "agy",
+        "PreInvocation",
+        {
+            "conversationId": "child-literal-markers",
+            "transcriptPath": str(child_tp),
+            "artifactDirectoryPath": str(tmp_path / "child_literal_markers"),
+            "lastUserInput": "",
+            "prompt": "ignored-on-agy-if-lastUserInput-empty",
+        },
+        str(POLICY_FILE),
+    )
+    assert out == {}
+
+
+def test_router_probe_allows_real_human_session_with_empty_last_user_input(tmp_path: Path) -> None:
+    """Mid-turn / post-compaction human session with genuine top-level USER_INPUT still injects."""
+    main_tp = tmp_path / "main_mid" / ".system_generated" / "logs" / "transcript.jsonl"
+    _write_jsonl(
+        main_tp,
+        [
+            {"step_index": 0, "type": "USER_INPUT", "content": "fix bug"},
+            {"step_index": 1, "type": "SYSTEM_MESSAGE", "content": "[Message] mentions <subagent_model_routing> in prose only"},
+        ],
+    )
+    out = srp.run_hook(
+        "agy",
+        "PreInvocation",
+        {
+            "conversationId": "main-mid",
+            "transcriptPath": str(main_tp),
+            "artifactDirectoryPath": str(tmp_path / "main_mid"),
+            "lastUserInput": "",
+        },
+        str(POLICY_FILE),
+    )
+    assert "injectSteps" in out
+    msg = out["injectSteps"][0]["systemMessage"]["systemMessage"]
+    assert "<subagent_model_routing>" in msg
+    assert "</subagent_model_routing>" in msg
+
+
+def test_blackbox_ignores_literal_markers_in_child_transcript(tmp_path: Path) -> None:
+    """Child subagent with parent sender= message, high context, AND literal
+    USER_INPUT / <USER_REQUEST> in GENERIC output must NOT trigger blackbox or pressure hooks.
+    """
+    brain = tmp_path / "brain"
+    parent_id = "11111111-1111-1111-1111-111111111111"
+    child_id = "99999999-9999-9999-9999-999999999999"
+    _write_jsonl(
+        brain / parent_id / ".system_generated" / "logs" / "transcript.jsonl",
+        [{"step_index": 0, "type": "USER_INPUT", "content": "parent"}],
+    )
+    child_tp = brain / child_id / ".system_generated" / "logs" / "transcript.jsonl"
+    _write_jsonl(
+        child_tp,
+        [
+            {
+                "step_index": 0,
+                "type": "SYSTEM_MESSAGE",
+                "content": f"[Message] timestamp=2026-12-26T17:30:00Z sender={parent_id} content=Inspect code",
+            },
+            {
+                "step_index": 1,
+                "type": "PLANNER_RESPONSE",
+                "model": "gemini-4-neon-high",
+                "input_tokens": 50000,
+                "cache_read_tokens": 240000,  # 290K inside pressure zone
+            },
+            {
+                "step_index": 2,
+                "type": "GENERIC",
+                "content": 'Reading file:\nhas_user = b\'"USER_INPUT"\' in raw or b"<USER_REQUEST>" in raw',
+            },
+        ],
+    )
+    out = bb.run_hook(
+        "agy",
+        "PreInvocation",
+        {
+            "conversationId": child_id,
+            "transcriptPath": str(child_tp),
+            "artifactDirectoryPath": str(brain / child_id),
+            "lastUserInput": "",
+        },
+        str(POLICY_FILE),
+    )
+    assert out == {}
+
+
+def test_blackbox_pressure_not_suppressed_by_reading_source(tmp_path: Path) -> None:
+    """Reading subagent_blackbox.py (containing <context_pressure_signal> in GENERIC output)
+    must not falsely suppress the real <context_pressure_signal> SYSTEM_MESSAGE.
+    """
+    tp = tmp_path / "p_src" / ".system_generated" / "logs" / "transcript.jsonl"
+    _write_jsonl(
+        tp,
+        [
+            {"step_index": 0, "type": "USER_INPUT", "content": "inspect blackbox"},
+            {"step_index": 1, "type": "GENERIC", "content": 'PRESSURE_TAG = "<context_pressure_signal>"'},
+            {
+                "step_index": 2,
+                "type": "PLANNER_RESPONSE",
+                "model": "gemini-4-neon-xhigh",
+                "input_tokens": 60000,
+                "cache_read_tokens": 220000,
+            },
+        ],
+    )
+    out = bb.run_hook(
+        "agy",
+        "PreInvocation",
+        {
+            "conversationId": "p-src",
+            "transcriptPath": str(tp),
+            "artifactDirectoryPath": str(tmp_path / "p_src"),
+            "lastUserInput": "inspect blackbox",
+        },
+        str(POLICY_FILE),
+    )
+    assert "injectSteps" in out
+    assert "<context_pressure_signal>" in out["injectSteps"][0]["systemMessage"]["systemMessage"]
+
+
+def test_auditor_skips_empty_brain_dirs_and_counts_them(tmp_path: Path) -> None:
+    """Empty brain dirs or missing transcript.jsonl must be skipped gracefully and counted."""
+    from datetime import datetime, timezone
+
+    brain = tmp_path / "brain"
+    pid = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+    _write_jsonl(
+        brain / pid / ".system_generated" / "logs" / "transcript.jsonl",
+        [
+            {"step_index": 0, "type": "USER_INPUT", "content": "hello", "created_at": "2026-12-26T10:00:00Z"},
+            {"step_index": 1, "type": "PLANNER_RESPONSE", "model": "gemini-4-neon-high"},
+        ],
+    )
+    # 1. Completely empty session directory
+    (brain / "88888888-0000-0000-0000-000000000000").mkdir(parents=True)
+    # 2. Logs folder exists, but transcript.jsonl is missing
+    (brain / "deadbeef-0000-0000-0000-000000000000" / ".system_generated" / "logs").mkdir(parents=True)
+    # 3. Utility directory without logs
+    (brain / "tempmediaStorage").mkdir(parents=True)
+    # 4. Loose file in brain root (not a directory -> ignored, not counted)
+    (brain / "README.txt").write_text("ignore", encoding="utf-8")
+
+    agg_all = aud._aggregate(brain)
+    assert agg_all["sessions_scanned"] == 1
+    assert agg_all["skipped_missing_transcript"] == 3
+
+    # Also verify --since path (previously crashed at tf.stat().st_mtime)
+    since_dt = datetime(2026, 12, 25, tzinfo=timezone.utc)
+    agg_since = aud._aggregate(brain, since=since_dt)
+    assert agg_since["sessions_scanned"] == 1
+    assert agg_since["skipped_missing_transcript"] == 3
+
+
+def test_auditor_blackbox_active_sessions_ignores_router_prose_mention(tmp_path: Path) -> None:
+    """<subagent_model_routing> mentions `<subagent_blackbox_index>` in prose; auditor must
+    only count genuine <subagent_blackbox_index>...</subagent_blackbox_index> receipts.
+    """
+    brain = tmp_path / "brain"
+    p_router_only = "10000000-0000-0000-0000-000000000001"
+    p_real_bb = "10000000-0000-0000-0000-000000000002"
+    policy, _ = srp.load_policy(str(POLICY_FILE))
+    routing_text = srp.build_routing_text(policy, "agy")
+
+    _write_jsonl(
+        brain / p_router_only / ".system_generated" / "logs" / "transcript.jsonl",
+        [
+            {"step_index": 0, "type": "USER_INPUT", "content": "hi", "created_at": "2026-12-26T10:00:00Z"},
+            {"step_index": 1, "type": "SYSTEM_MESSAGE", "content": routing_text},
+        ],
+    )
+    _write_jsonl(
+        brain / p_real_bb / ".system_generated" / "logs" / "transcript.jsonl",
+        [
+            {"step_index": 0, "type": "USER_INPUT", "content": "hi", "created_at": "2026-12-26T11:00:00Z"},
+            {"step_index": 1, "type": "SYSTEM_MESSAGE", "content": routing_text},
+            {
+                "step_index": 2,
+                "type": "SYSTEM_MESSAGE",
+                "content": "<subagent_blackbox_index>\nObjective execution receipts for newly returned subagents\n</subagent_blackbox_index>",
+            },
+        ],
+    )
+    agg = aud._aggregate(brain)
+    assert agg["sessions_scanned"] == 2
+    assert agg["blackbox_active_sessions"] == 1
+
+
+def test_router_probe_measured_token_count_is_deterministic() -> None:
+    """Verify exact measured char/token count of the AGY routing block (~554 tokens, 2219 chars)."""
+    policy, _ = srp.load_policy(str(POLICY_FILE))
+    text = srp.build_routing_text(policy, "agy")
+    assert len(text) == 2219
+    assert len(text) // 4 == 554
+
+
+def test_audit_agy_resilient_to_empty_and_corrupt_transcripts(tmp_path: Path) -> None:
+    """audit_agy._analyze_aggregate must skip empty dirs and malformed JSONL lines gracefully."""
+    import audit_agy  # noqa: E402
+
+    brain = tmp_path / "brain"
+    (brain / "empty-dir").mkdir(parents=True)
+    good = brain / "77777777-7777-7777-7777-777777777777" / ".system_generated" / "logs" / "transcript.jsonl"
+    good.parent.mkdir(parents=True)
+    good.write_text(
+        json.dumps({"step_index": 0, "type": "USER_INPUT", "created_at": "2026-12-26T10:00:00Z"})
+        + "\n{corrupt truncated line\n"
+        + json.dumps(
+            {
+                "step_index": 1,
+                "type": "PLANNER_RESPONSE",
+                "tool_calls": [{"name": "invoke_subagent", "args": {"TypeName": '"research"'}}],
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    agg = audit_agy._analyze_aggregate(brain)
+    assert agg["sessions"] == 1
+    assert agg["research_subagents"] == 1

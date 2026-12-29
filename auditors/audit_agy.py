@@ -62,9 +62,24 @@ def _load_transcript(brain_dir: Path, cid: str, prefer_full: bool = False) -> Li
     order = ["transcript_full.jsonl", "transcript.jsonl"] if prefer_full else ["transcript.jsonl", "transcript_full.jsonl"]
     for name in order:
         p = logs_dir / name
-        if p.is_file():
-            with p.open("r", encoding="utf-8") as fh:
-                return [json.loads(line) for line in fh if line.strip()]
+        try:
+            if not p.is_file():
+                continue
+            out: List[Dict[str, Any]] = []
+            with p.open("r", encoding="utf-8", errors="replace") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        obj = json.loads(line)
+                        if isinstance(obj, dict):
+                            out.append(obj)
+                    except Exception:
+                        continue
+            return out
+        except OSError:
+            continue
     return []
 
 
@@ -89,6 +104,7 @@ def _analyze_single(brain_dir: Path, cid: str, prefer_full: bool = True) -> Opti
     py_module_errs = 0
     py_ssl_errs = 0
     compactions = 0
+    research_subagents = 0
     max_in = 0
     sum_new_in = 0
     sum_cache_in = 0
@@ -141,6 +157,10 @@ def _analyze_single(brain_dir: Path, cid: str, prefer_full: bool = True) -> Opti
                     for ck, pat in CLI_PATTERNS.items():
                         if pat.search(cl):
                             cli_hits[ck] += 1
+                elif nm == "invoke_subagent":
+                    tn = str(args.get("TypeName") or "").strip('"')
+                    if tn == "research":
+                        research_subagents += 1
         elif t == "GENERIC":
             c = str(r.get("content") or "")
             for m in UUID_RE.finditer(c):
@@ -180,6 +200,7 @@ def _analyze_single(brain_dir: Path, cid: str, prefer_full: bool = True) -> Opti
         "py_module_errs": py_module_errs,
         "py_ssl_errs": py_ssl_errs,
         "compactions": compactions,
+        "research_subagents": research_subagents,
         "max_in": max_in,
         "sum_new_in": sum_new_in,
         "sum_cache_in": sum_cache_in,
@@ -240,19 +261,10 @@ def _analyze_aggregate(
         py_module_errs += res["py_module_errs"]
         py_ssl_errs += res["py_ssl_errs"]
         compactions += res["compactions"]
+        research_subagents += res["research_subagents"]
         cli_hits.update(res["cli_hits"])
         if res["max_in"] > 0:
             max_ins.append(res["max_in"])
-
-        # Count research subagents cleanly via raw transcript inspection
-        recs = _load_transcript(brain_dir, cid, prefer_full=False)
-        for r in recs:
-            if r.get("type") == "PLANNER_RESPONSE":
-                for tc in r.get("tool_calls") or []:
-                    if tc.get("name") == "invoke_subagent":
-                        tn = str((tc.get("args") or {}).get("TypeName") or "").strip('"')
-                        if tn == "research":
-                            research_subagents += 1
 
     max_ins_sorted = sorted(max_ins)
     p50 = int(statistics.median(max_ins_sorted)) if max_ins_sorted else 0
@@ -343,6 +355,7 @@ def main() -> None:
     parser.add_argument("--brain-dir", type=Path, default=DEFAULT_BRAIN_DIR, help="Path to AGY brain directory")
     parser.add_argument("--save-baseline", nargs="?", const=str(DEFAULT_BASELINE_FILE), help="Freeze pre-change baseline JSON")
     parser.add_argument("--compare", nargs="?", const=str(DEFAULT_BASELINE_FILE), help="Compare post-cutoff sessions vs baseline JSON")
+    parser.add_argument("--save-compare", metavar="PATH", help="Save aggregate before/after comparison JSON (with --compare)")
     parser.add_argument("--session", help="Deep-dive a single conversation UUID and its spawned subagents")
     args = parser.parse_args()
 
@@ -371,6 +384,24 @@ def main() -> None:
         _print_aggregate(f"BEFORE ({saved['cutoff_utc'][:16]} UTC)", saved["baseline"])
         print()
         _print_aggregate(f"AFTER  (since {saved['cutoff_utc'][:16]} UTC)", after)
+        if args.save_compare:
+            out_path = Path(args.save_compare)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            before = saved["baseline"]
+            payload = {
+                "generated_at": datetime.now(timezone.utc).isoformat(),
+                "cutoff_utc": saved["cutoff_utc"],
+                "before": before,
+                "after": after,
+                "delta": {
+                    "tools_per_user_turn": round(after["tools_per_user_turn"] - before["tools_per_user_turn"], 2),
+                    "cmd_fail_pp": round(after["cmd_fail_pct"] - before["cmd_fail_pct"], 1),
+                    "ctx_p90_delta": after["ctx_p90"] - before["ctx_p90"],
+                    "over_300k_pp": round(after["over_300k_pct"] - before["over_300k_pct"], 1),
+                },
+            }
+            out_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            print(f"\nSaved comparison to {out_path}")
         return
 
     _print_aggregate("ALL SESSIONS", _analyze_aggregate(args.brain_dir))
